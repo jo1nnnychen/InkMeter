@@ -72,3 +72,6 @@ strong,b + b {font-weight:550;text-align:right}
     color:var(--lg-ink);background-clip:padding-box;
   }
 }
+
+:host([lang=en]) aside {width:min(252px,calc(100vw - 20px))}
+:host([lang=en]) aside :is(b,strong) {font-variant-numeric:tabular-nums}

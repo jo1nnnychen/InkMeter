@@ -9,7 +9,7 @@
 
   // Only the exact local report inside a dismissible hook banner is eligible.
   // Never search editor contents, messages, or the transcript.
-  const report=/^本轮 ([\d,]+) Token\s*·\s*输入 ([\d,]+)\s*·\s*输出 ([\d,]+)(?:\s*·\s*缓存 (\d{1,3}\.\d%))?\s*·\s*(?:(正文|全轮) ([\d.]+) tok\/s|速度 —)(?:\s*·\s*会话 ([\d,]+)\s*·\s*今日 ([\d,]+))?$/;
+  const report=/^(?:本轮|Turn) ([\d,]+) (?:Token|tokens)\s*·\s*(?:输入|Input) ([\d,]+)\s*·\s*(?:输出|Output) ([\d,]+)(?:\s*·\s*(?:缓存|Cache) (\d{1,3}\.\d%))?\s*·\s*(?:(正文|全轮|Response|Full turn) ([\d.]+) tok\/s|(?:速度|Speed) —)(?:\s*·\s*(?:会话|Session) ([\d,]+)\s*·\s*(?:今日|Today) ([\d,]+))?$/;
   const footer='[data-composer-footer-responsive],[class*="ComposerFooter-"]';
   const surface='[data-composer-layout],[data-composer-input-layout]';
   const attachments='[data-composer-attachments-row],[data-composer-attachments-scroll-container],[data-composer-attachment-pill],[data-composer-attachments],[data-composer-attachment-preview]';
@@ -18,7 +18,6 @@
   const banner='[role="status"],aside[role="alert"]';
   const holder=document.createElement('div');
   holder.id='inkmeter-compact-v1';
-  holder.lang='zh-CN';
   const shadow=holder.attachShadow({mode:'closed'});
   const styles=new CSSStyleSheet();
   styles.replaceSync(__METER_CSS__);
@@ -203,6 +202,17 @@
     while(n>=999.5&&index<units.length-1){n/=1000;index++;}
     return Number(n.toFixed(n>=100?0:n>=10?1:2))+units[index];
   }
+  const clientLanguage=__CLIENT_LANGUAGE__;
+  const getLocale=()=>window[Symbol.for('inkmeter.layer.v2')]?.language?.()||clientLanguage();
+  let zh=false,labels;
+  function localeChanged(scheduleUpdate=true){
+    holder.lang=getLocale();zh=holder.lang==='zh-CN';
+    labels=zh?
+      {turn:'本轮',session:'会话',today:'今日',input:'输入',output:'输出',cache:'缓存',speed:'速度',message:'正文速度',whole:'全轮速度'}:
+      {turn:'Turn',session:'Session',today:'Today',input:'Input',output:'Output',cache:'Cache hit rate',speed:'Speed',message:'Response speed',whole:'Full turn speed'};
+    raw='';if(scheduleUpdate)schedule();
+  }
+  window.addEventListener('inkmeter-language',localeChanged,opts);
   function fill(v){
     if(raw===v.text)return;
     if(v.pending){
@@ -213,18 +223,19 @@
     }
     raw=v.text;dismissed=false;
     const [,sum,input,output,cache,kind,rate]=v.m;
-    btn.setAttribute('aria-label',v.text);
-    if(!tip.showPopover)btn.title=v.text;
     tip.replaceChildren();
     const field=(a,b,head=false)=>{
       const x=document.createElement(head?'b':'i'),y=document.createElement(head?'b':'strong');
       x.textContent=a;y.textContent=b;tip.append(x,y);
     };
-    field('本轮',sum+' Token',true);
-    if(v.m[7]){field('会话',v.m[7]);field('今日',v.m[8]);}
-    field('输入',input);field('输出',output);
-    if(cache)field('缓存',cache);
-    field(kind?kind+'速度':'速度',rate?rate+' tok/s':'—');
+    field(labels.turn,sum+(zh?' Token':' tokens'),true);
+    if(v.m[7]){field(labels.session,v.m[7]);field(labels.today,v.m[8]);}
+    field(labels.input,input);field(labels.output,output);
+    if(cache)field(labels.cache,cache);
+    const speedLabel=!kind?labels.speed:['正文','Response'].includes(kind)?labels.message:labels.whole;
+    field(speedLabel,rate?rate+' tok/s':'—');
+    const accessible=Array.from(tip.children,x=>x.textContent).join(' ');
+    btn.setAttribute('aria-label',accessible);if(!tip.showPopover)btn.title=accessible;
   }
   function paint(v,row){
     const room=Math.floor(row.gap)-12;
@@ -245,8 +256,9 @@
     if(v.pending)choices.push([v.pending,v.pending==='running'?'Token …':'Token —',''],[v.pending,'','']);
     else if(v.m[7]){
       const session=compact(Number(v.m[7].replaceAll(',',''))),today=compact(Number(v.m[8].replaceAll(',','')));
-      choices.push(['full','本轮 '+count+' · 会话 '+session+' · 今日 '+today,''],
-        ['short','本轮 '+count+' · 会话 '+session,''],['short','本轮 '+count,'']);
+      const turn=labels.turn+' '+count,chat=labels.session+' '+session;
+      choices.push(['full',turn+' · '+chat+' · '+labels.today+' '+today,''],
+        ['short',turn+' · '+chat,''],['short',turn,'']);
     }
     else if(v.m[6])choices.push(['full',count+' Token',v.m[6]+'/s'],['short',count,v.m[6]+'/s']);
     else choices.push(['full',count+' Token','']);
@@ -286,8 +298,8 @@
   // reserve the same gap without guessing usage or keeping another chat's result.
   const stopLabel=/^(?:停止|停止生成|停止任务|停止回答|停止响应|stop(?: task| generating| generation| response)?)(?:\s*[（(].*)?$/i;
   const pending=running=>running?
-    {pending:'running',text:'Token 用量将在本轮结束后显示',n:0}:
-    {pending:'waiting',text:'还没有收到本轮 Token 用量',n:0};
+    {pending:'running',text:zh?'Token 用量将在本轮结束后显示':'Usage appears when this turn ends',n:0}:
+    {pending:'waiting',text:zh?'还没有收到本轮 Token 用量':'No token usage received for this turn',n:0};
   const superseded=new WeakMap();let displayed=null;
   function render(){
     frame=0;
@@ -403,6 +415,6 @@
     }
   };
   window[key]=api;
-  render();retry();
+  localeChanged(false);render();retry();
   return mode==='compact'?api.status():'ready';
 })

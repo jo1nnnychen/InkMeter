@@ -166,6 +166,7 @@
     if(rail?.isConnected)return;
     selections.disconnect();halt();activeItem=null;
     rail=document.querySelector(navSelector);
+    window[Symbol.for('inkmeter.layer.v2')]?.bindLanguage?.();
     if(!rail)return;
     activeItem=rail.querySelector(selectedItem);
     selections.observe(rail,{subtree:true,attributes:true,attributeFilter:['aria-current','data-sidebar-active-conversation']});

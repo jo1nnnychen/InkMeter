@@ -8,7 +8,7 @@
             "command": "node \"$PLUGIN_ROOT/scripts/report.cjs\"",
             "commandWindows": "powershell.exe -NoLogo -NoProfile -NonInteractive -ExecutionPolicy RemoteSigned -Command \"& (Join-Path $env:PLUGIN_ROOT 'scripts\\stop.ps1')\"",
             "timeout": 4,
-            "statusMessage": "统计本轮用量"
+            "statusMessage": "InkMeter · Tokens"
           }
         ]
       }

@@ -9,7 +9,7 @@ function sample(t) {
  const d=temp(t),p=path.join(d,'fake.jsonl'),usage={input_tokens:610000,output_tokens:4000,cached_input_tokens:305000,total_tokens:614000};
  const event=(type,data)=>({type,timestamp:new Date().toISOString(),payload:{turn_id:'test-turn',...data}});
  fs.writeFileSync(p,[event('event_msg',{type:'task_started'}),event('event_msg',{type:'item_completed',item:{type:'AgentMessage',phase:'final_answer'},content_token_count:100,started_at_ms:100,completed_at_ms:2100}),event('token_usage_record',{turn_token_usage:usage,response_id:'r1'}),event('event_msg',{type:'task_complete',duration_ms:10000})].map(x=>JSON.stringify(x)).join('\n')+'\n');
- return {d,p,data:{turn_id:'test-turn',session_id:'test-session',transcript_path:p,hook_event_name:'Stop'}};
+ return {d,p,data:{turn_id:'test-turn',session_id:'test-session',locale:'en-US',transcript_path:p,hook_event_name:'Stop'}};
 }
 test('one resolver, portable hooks and scripts',()=>{
  const hook=JSON.parse(file('plugins/inkmeter/hooks/hooks.json')).hooks.Stop[0].hooks[0];
@@ -32,7 +32,7 @@ test('current accounting, duplicate hooks and subagents',t=>{
  assert.deepEqual([a.total,a.i,a.o,a.c,a.kind,a.speed],[614000,610000,4000,305000,'正文',50]);
  const prior=process.env.CODEX_HOME;process.env.CODEX_HOME=d;
  try{
- for(let i=0;i<2;i++)assert.match(api.run(data).systemMessage,/本轮 614,000 Token.*输入 610,000.*输出 4,000.*缓存 50.0%.*正文 50.0 tok\/s.*会话 614,000.*今日 614,000/);
+ for(let i=0;i<2;i++)assert.match(api.run(data).systemMessage,/Turn 614,000 tokens.*Input 610,000.*Output 4,000.*Cache 50.0%.*Response 50.0 tok\/s.*Session 614,000.*Today 614,000/);
  assert.deepEqual(api.run({...data,agent_type:'subagent'}),{});
  assert.deepEqual(api.run({...data,stop_hook_active:true}),{});
  assert(!fs.readFileSync(path.join(d,'inkmeter','usage.json'),'utf8').includes('test-session'));
@@ -72,7 +72,7 @@ test('damaged store preserves original data and per-turn output', t=>{
  const prior=process.env.CODEX_HOME;process.env.CODEX_HOME=d;
  try{
    const out=api.run(data);
-   assert.match(out.systemMessage,/本轮 614,000/);assert.doesNotMatch(out.systemMessage,/会话/);
+   assert.match(out.systemMessage,/Turn 614,000/);assert.doesNotMatch(out.systemMessage,/Session/);
    assert.equal(fs.readFileSync(db,'utf8'),'{incomplete');
    assert.deepEqual(fs.readdirSync(dir),['usage.json']);
  }finally{if(prior===undefined)delete process.env.CODEX_HOME;else process.env.CODEX_HOME=prior}
@@ -104,4 +104,36 @@ test('Stop has no outbound network dependency',t=>{
  const child=require('node:child_process').spawnSync(process.execPath,['-e',script,require.resolve('../plugins/inkmeter/scripts/report.cjs'),JSON.stringify(data)],{
    env:{...process.env,CODEX_HOME:d},windowsHide:true});
  assert.equal(child.status,0,String(child.stderr));
+});
+
+test('Stop follows client language, keeps totals and uses system language as fallback',t=>{
+ const {d,data}=sample(t);
+ const env=process.env.CODEX_LOCALE;delete process.env.CODEX_LOCALE;
+ const prior=process.env.CODEX_HOME;process.env.CODEX_HOME=d;
+ try {
+   const english=api.run({...data,locale:'en-US'}).systemMessage;
+   assert.match(english,/^Turn 614,000 tokens.*Input 610,000.*Output 4,000.*Cache 50.0%.*Response 50.0 tok\/s.*Session 614,000.*Today 614,000$/);
+   const chinese=api.run({...data,ui_locale:'zh-Hans'}).systemMessage;
+   assert.match(chinese,/^本轮 614,000 Token.*会话 614,000.*今日 614,000$/);
+   assert.equal(api.language({},d,'fr-FR'),'en');
+   assert.equal(api.language({},d,'zh-TW'),'zh-CN');
+   fs.writeFileSync(path.join(d,'config.toml'),'[desktop]\nlocaleOverride = "en-US"\n[other]\nlocaleOverride = "zh-CN"');
+   assert.equal(api.language({},d,'zh-CN'),'en');
+   fs.writeFileSync(path.join(d,'config.toml'),'[desktop]\nlocaleOverride = "zh-CN"');
+   assert.equal(api.language({},d,'en-GB'),'zh-CN');
+   assert.equal(api.language({locale:'en'},d,'zh-CN'),'en');
+   assert.equal(api.language({locale:'ja-JP'},d,'zh-CN'),'en');
+   assert.deepEqual(fs.readdirSync(path.join(d,'inkmeter')),['usage.json']);
+ }finally{if(env!==undefined)process.env.CODEX_LOCALE=env;if(prior===undefined)delete process.env.CODEX_HOME;else process.env.CODEX_HOME=prior}
+});
+test('Both language formats parse with the same values, including v2.0 messages',()=>{
+ const report=new RegExp(attach.meter().match(/const report=\/(.*?)\/;/)[1]);
+ for(const lang of ['en','zh-CN'])for(const kind of ['正文','全轮'])for(const speed of [null,24]){
+    const v=api.render({total:3000,i:2000,o:1000,c:500,kind,speed},{session:3100,today:4900},lang);
+    assert.equal(v.startsWith('本轮 '),lang==='zh-CN');
+    const m=report.exec(v.replace(/\s+/g,' '));assert(m,v);
+    assert.deepEqual([m[1],m[4],m[7],m[8]],['3,000','25.0%','3,100','4,900']);
+ }
+ assert(report.test('本轮 3,000 Token · 输入 2,000 · 输出 1,000 · 速度 —'));
+ assert(!report.test('Today 2,000'));
 });

@@ -110,11 +110,35 @@ function inspect(file,id) {
     kind:normal?'正文':'全轮', textTokens:normal?text.n:null, millis:normal?text.dt:duration};
 }
 const fmt = n=>n.toLocaleString('en-US');
-function render(a, totals) {
-  const fields=['本轮 '+fmt(a.total)+' Token','输入 '+fmt(a.i),'输出 '+fmt(a.o)];
-  if(a.c!=null&&a.c>=0&&a.i>0&&a.c<=a.i) fields.push('缓存 '+(100*a.c/a.i).toFixed(1)+'%');
-  fields.push(a.speed==null?'速度 —':a.kind+' '+a.speed.toFixed(1)+' tok/s');
-  if(totals)fields.push('会话 '+fmt(totals.session),'今日 '+fmt(totals.today));
+// Read locale hints on each Stop. Nothing is persisted and no setting is modified.
+function language(data,home,systemLang=Intl.DateTimeFormat().resolvedOptions().locale){
+  const normalize=value=>typeof value==='string'&&/^[a-z]{2,3}(?:[-_][a-z\d]{2,8})*$/i.test(value)?value:null;
+  let code=normalize(data?.ui_locale)||normalize(data?.locale)||normalize(process.env.CODEX_LOCALE);
+  if(!code&&home&&path.isAbsolute(home)&&!/^[/\\]{2}/.test(home)){
+    try{
+      const file=path.join(home,'config.toml'),stat=fs.lstatSync(file);
+      if(stat.isFile()&&stat.size<1024*1024){
+        let section='';
+        for(const line of fs.readFileSync(file,'utf8').split(/\r?\n/)){
+          const table=/^\s*\[([^\]]+)/.exec(line);
+          if(table){section=table[1].trim();continue;}
+          if(section&&!['desktop','app'].includes(section))continue;
+          const m=/^\s*(?:(?:desktop|app)\.)?(?:localeOverride|locale_override)\s*=\s*["']([a-zA-Z\d_-]+)["']\s*(?:#.*)?$/.exec(line);
+          if(m&&normalize(m[1]))code=m[1];
+        }
+      }
+    }catch{}
+  }
+  return /^zh(?:[-_]|$)/i.test(code||systemLang)?'zh-CN':'en';
+}
+function render(a,totals,lang='en') {
+  const zh=lang==='zh-CN';
+  const fields=[(zh?'本轮 ':'Turn ')+fmt(a.total)+(zh?' Token':' tokens'),
+    (zh?'输入 ':'Input ')+fmt(a.i),(zh?'输出 ':'Output ')+fmt(a.o)];
+  if(a.c!=null&&a.c>=0&&a.i>0&&a.c<=a.i)fields.push((zh?'缓存 ':'Cache ')+(100*a.c/a.i).toFixed(1)+'%');
+  const kind=zh?a.kind:a.kind==='正文'?'Response':'Full turn';
+  fields.push(a.speed==null?(zh?'速度 —':'Speed —'):kind+' '+a.speed.toFixed(1)+' tok/s');
+  if(totals)fields.push((zh?'会话 ':'Session ')+fmt(totals.session),(zh?'今日 ':'Today ')+fmt(totals.today));
   return fields.join('  ·  ');
 }
 function run(data) {
@@ -131,13 +155,13 @@ function run(data) {
       a=inspect(file,id)||a;
     }
     if(!a)return {};
+    const home=process.env.CODEX_HOME||path.join(require('node:os').homedir(),'.codex');
     let totals;
     try{
-      const home=process.env.CODEX_HOME||path.join(require('node:os').homedir(),'.codex');
       const session=data.session_id||data.thread_id||path.basename(file,'.jsonl');
       totals=require('./usage.cjs').record(home,session,id,a.total);
     }catch{} // Do not block the current turn if persistence is unavailable.
-    return {systemMessage:render(a,totals)};
+    return {systemMessage:render(a,totals,language(data,home))};
   } catch {return {};}
 }
 function main() {
@@ -147,4 +171,4 @@ function main() {
   process.stdout.write(JSON.stringify(result).replace(/[^\x20-\x7e]/g,c=>'\\u'+c.charCodeAt(0).toString(16).padStart(4,'0'))+'\n');
 }
 if(require.main===module) main();
-module.exports={inspect,render,run,main};
+module.exports={inspect,render,run,main,language};

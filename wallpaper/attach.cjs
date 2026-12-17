@@ -4,8 +4,9 @@ const fs=require('node:fs'), path=require('node:path'), http=require('node:http'
 const {execFileSync}=require('node:child_process');
 const delay=ms=>new Promise(r=>setTimeout(r,ms));
 const own=p=>fs.readFileSync(path.join(__dirname,p),'utf8');
-const src=()=>own('layer.js').replace('__CSS__',()=>JSON.stringify(own('panel.css'))).replace('__MARKUP__',()=>JSON.stringify(own('panel.html')));
-const meter=()=>own('meter.js').replace('__METER_CSS__',()=>JSON.stringify(own('meter.css')));
+const localized=file=>own(file).replace('__CLIENT_LANGUAGE__',()=>'('+require('./locale.cjs').toString()+')');
+const src=()=>localized('layer.js').replace('__CSS__',()=>JSON.stringify(own('panel.css'))).replace('__MARKUP__',()=>JSON.stringify(own('panel.html')));
+const meter=()=>localized('meter.js').replace('__METER_CSS__',()=>JSON.stringify(own('meter.css')));
 const glass=()=>own('glass.js').replace('__INK_FRAME_FACTORY__',()=>'('+require('./frames.cjs').toString()+')').replace('__GLASS_CSS__',()=>JSON.stringify(own('glass.css')));
 const themeModes=['wallcheck','glass','glasscheck','glassoff','cleanup'];
 async function mount(mode,version,layer,meter,glass){
@@ -47,7 +48,7 @@ async function mount(mode,version,layer,meter,glass){
       const msg=doc.createElement('div');
       msg.id='inkmeter-incompatible';msg.setAttribute('role','status');
       msg.style.cssText='position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#29292c;color:white;border-radius:12px;padding:9px 15px;z-index:2147483600;pointer-events:none';
-      msg.textContent='墨尺暂不兼容此界面，已保留原版。';
+      msg.textContent=/^zh\b/i.test(doc.documentElement.lang||navigator.language)?'墨尺暂不兼容此界面，已保留原版。':'InkMeter is incompatible with this view. Native appearance retained.';
       doc.body.append(msg);setTimeout(()=>msg.remove(),4200);
     }
     return 'notified';

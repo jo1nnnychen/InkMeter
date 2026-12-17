@@ -29,7 +29,59 @@
   const dark=matchMedia('(prefers-color-scheme:dark)');
   const restricted=matchMedia('(prefers-contrast:more), (forced-colors:active), (prefers-reduced-transparency:reduce)');
   let saved={fade:88,blob:null}, draft={...saved}, url='', current=null, seq=0, waiting=false, volatile=false;
-  function message(s='') {msg.textContent=s;msg.hidden=!s;}
+  const clientLanguage=__CLIENT_LANGUAGE__;
+  let lang=clientLanguage(),zh=lang==='zh-CN',lastMessage='';
+  const en={
+    '当前客户端限制了图片显示。请移除背景或使用原生主题。':'This client cannot display the image. Remove it or use the native theme.',
+    '系统已启用减少透明度或高对比度，背景会暂时隐藏。':'Your system contrast or transparency preference hides the background.',
+    '无法使用本地存储，调整仅在本次窗口有效。':'Local storage is unavailable. Changes apply only to this window.',
+    '请选择 JPG、PNG 或 WebP 图片。':'Choose a JPG, PNG or WebP file.',
+    '图片超过 24 MB，请换一张较小的图片。':'Choose an image smaller than 24 MB.',
+    '系统对比度或透明度偏好已暂时隐藏背景。':'The background is hidden by your display preferences.',
+    '无法读取这张图片，请换一张。':'Could not read the image. Choose another file.',
+    '点“完成”后移除本地背景图片。':'Select Done to remove the saved image.',
+    '未能保存图片。请释放本地空间，或按 Esc 撤销更改。':'Could not save the image. Free up space or press Esc to cancel.'
+  };
+  function message(s=''){
+    lastMessage=s;msg.textContent=zh?s:(en[s]||s);msg.hidden=!s;
+  }
+  function localize(){
+    panel.lang=host.lang=lang;
+    $('#ink-title').textContent=zh?'聊天背景':'Chat background';
+    $('#close').title=zh?'取消更改 (Esc)':'Cancel changes (Esc)';
+    $('#close').setAttribute('aria-label',zh?'取消更改':'Cancel changes');
+    $('label[for=fade]').textContent=zh?'图片透明度':'Image transparency';
+    $('#scale').firstElementChild.textContent=zh?'更清晰':'More visible';
+    $('#scale').lastElementChild.textContent=zh?'完全透明':'Transparent';
+    remove.textContent=zh?'移除背景':'Remove image';
+    save.textContent=zh?'完成':'Done';
+    message(lastMessage);
+  }
+  let nav=null;
+  function refreshLanguage(){
+    const next=clientLanguage();
+    if(lang===next)return;
+    lang=next;zh=lang==='zh-CN';localize();paint();
+    window.dispatchEvent(new Event('inkmeter-language'));
+  }
+  const languageWatch=new MutationObserver(()=>refreshLanguage());
+  const navWatch=new MutationObserver(list=>{
+    if(list.some(r=>(r.target.parentElement?.closest('[data-sidebar-destination]')||r.target.closest?.('[data-sidebar-destination]')||
+      Array.from(r.addedNodes).some(n=>n.matches?.('[data-sidebar-destination]')))))refreshLanguage();
+  });
+  function bindLanguage(){
+    const current=document.querySelector('[data-sidebar-navigation-root]');
+    if(nav!==current){
+      navWatch.disconnect();nav=current;
+      if(nav)navWatch.observe(nav,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['aria-label']});
+    }
+    refreshLanguage();
+  }
+  for(const e of [document.documentElement,document.body,document.querySelector('#root,#app,[data-codex-window-type]')]){
+    if(e)languageWatch.observe(e,{attributes:true,attributeFilter:['lang','data-locale']});
+  }
+  localize();
+
   const paper=new CSSStyleSheet();
 
   let previousRule=null;
@@ -73,11 +125,12 @@
       if(old)URL.revokeObjectURL(old);
     }
     preview.hidden=!current;
-    choose.querySelector('span').textContent=current?'更换图片':'选择图片';
-    $('#caption').textContent=current?'按 Ctrl + Alt + B 随时调整背景':'可拖入 JPG、PNG 或 WebP 图片，仅保存在本机';
+    choose.querySelector('span').textContent=zh?(current?'更换图片':'选择图片'):(current?'Replace image':'Choose image');
+    $('#caption').textContent=zh?(current?'按 Ctrl + Alt + B 随时调整背景':'可拖入 JPG、PNG 或 WebP 图片，仅保存在本机'):
+      (current?'Press Ctrl + Alt + B to change your background.':'Drop a JPG, PNG or WebP here. Stored locally.');
     remove.disabled=!current||waiting;
     fade.value=String(draft.fade);$('#value').textContent=draft.fade+'%';
-    fade.setAttribute('aria-valuetext',draft.fade+'% 透明');
+    fade.setAttribute('aria-valuetext',draft.fade+(zh?'% 透明':'% transparent'));
     backdrop.style.opacity=String((100-draft.fade)/100);
     theme();
   }
@@ -101,6 +154,7 @@
   }
   function show(){
     if(panel.open)return;
+    bindLanguage();
     save.disabled=false;
     draft={...saved};paint();
     message(restricted.matches?'系统已启用减少透明度或高对比度，背景会暂时隐藏。':volatile?'无法使用本地存储，调整仅在本次窗口有效。':'');
@@ -165,7 +219,8 @@
   restricted.addEventListener('change',theme);
   const watch=new MutationObserver(theme);
   const key=Symbol.for('inkmeter.layer.v2');
-  window[key]={stop(){
+  window[key]={language:()=>lang,bindLanguage,stop(){
+    languageWatch.disconnect();navWatch.disconnect();
     ++seq;events.abort();watch.disconnect();dark.removeEventListener('change',theme);
     restricted.removeEventListener('change',theme);
     if(panel.open)panel.close();
@@ -173,6 +228,7 @@
     document.adoptedStyleSheets=document.adoptedStyleSheets.filter(s=>s!==paper);
     delete window[key];
   }};
+  bindLanguage();
   document.body.append(backdrop,host);
   document.adoptedStyleSheets=[...document.adoptedStyleSheets,paper];
   watch.observe(document.documentElement,{attributes:true,attributeFilter:['class','data-theme','data-color-scheme','style','data-ink-glass']});

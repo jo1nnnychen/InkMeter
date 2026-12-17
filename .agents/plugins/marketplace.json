@@ -1,7 +1,7 @@
 {
   "name": "inkmeter-local",
   "interface": {
-    "displayName": "墨尺 · 本地插件"
+    "displayName": "InkMeter · 墨尺"
   },
   "plugins": [
     {

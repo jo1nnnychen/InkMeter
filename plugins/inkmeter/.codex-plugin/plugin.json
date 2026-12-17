@@ -1,14 +1,14 @@
 {
   "name": "inkmeter",
-  "version": "2.0.0",
-  "description": "在 Codex 每轮回答结束时，显示本轮输入、输出、缓存命中和回答正文输出速度。仅在本机计算。",
+  "version": "2.1.0",
+  "description": "Local token counts for Codex. 在本机统计 Codex 用量。",
   "author": {
     "name": "InkMeter Local"
   },
   "interface": {
-    "displayName": "墨尺 · Token 统计",
-    "shortDescription": "本轮、会话与今日 Token 统计，数据仅保存在本机",
-    "longDescription": "本机按需读取当前会话的计量记录。使用回答正文的 Token 数和首尾时间计算平均速度。退出后不留进程。",
+    "displayName": "InkMeter · 墨尺",
+    "shortDescription": "Local token totals · 本地 Token 统计",
+    "longDescription": "See usage for this turn, this session and today. 查看本轮、会话及今日用量。",
     "category": "Productivity",
     "capabilities": [
       "Read"

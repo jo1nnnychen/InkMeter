@@ -1,0 +1,9 @@
+node_modules/
+.env*
+*.log
+*.tmp
+usage.json
+usage.lock
+ui.installed
+*.zip
+*.jsonl

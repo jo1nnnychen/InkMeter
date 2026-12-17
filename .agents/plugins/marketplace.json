@@ -1,0 +1,20 @@
+{
+  "name": "inkmeter-local",
+  "interface": {
+    "displayName": "墨尺 · 本地插件"
+  },
+  "plugins": [
+    {
+      "name": "inkmeter",
+      "source": {
+        "source": "local",
+        "path": "./plugins/inkmeter"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Productivity"
+    }
+  ]
+}

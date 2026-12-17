@@ -4,6 +4,15 @@
 
 Local token totals and an optional Liquid Glass interface for the Microsoft Store edition of Codex on Windows. This is an independent project. The on-screen labels and setup messages are in Simplified Chinese.
 
+[Dark preview](docs/media/preview-dark-en.png) · [Light preview](docs/media/preview-light-en.png) · [Usage details](#reading-the-footer) · [Switching chats](#switching-chats)
+
+These demos use a sample wallpaper, fictional conversations and simulated counts. Blurred shapes stand in for project and chat names. No personal workspace was captured.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/media/preview-dark-en.png">
+  <img width="100%" src="docs/media/preview-light-en.png" alt="InkMeter shows 614K for this turn, 3.2M for the session and 18.5M today. The sidebar uses blurred placeholders.">
+</picture>
+
 ## Installation
 
 1. **Read this before enabling the optional interface.** The statistics plugin alone opens no port. After you consent, the wallpaper launcher starts Codex with a random debug port on `127.0.0.1`. Other local programs with access to the port could read or control the window. InkMeter disconnects after loading. **The port may remain open until you fully quit Codex.** Only enable it on a trusted device. The regular Codex shortcut remains available.
@@ -17,10 +26,24 @@ Setup, the hook and the launcher look for Node.js 22+ in PATH, then Program File
 
 **本轮 614K · 会话 3.2M · 今日 18.5M** means this turn, this session and today across sessions. Hover or focus the meter for exact input, output, cache percentage and tokens per second. Narrow windows use shorter labels. Missing data shows `Token —`.
 
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/media/token-details.png">
+  <img width="100%" src="docs/media/token-details.gif" alt="Hovering over the footer reveals input and output tokens, cache percentage and response speed.">
+</picture>
+
 - Only valid completed local turns observed since installation are counted. No history import. Duplicate, nested and subagent Stop events are excluded. Session totals span days. The local calendar day updates at the next valid Stop. Messages are snapshots.
 - Turn accounting follows the client's usage records, including the existing legacy fallback. Cache percentage is cached input divided by input. Speed uses the final message timing when available, otherwise the whole turn or a dash. Counts are informational.
 - The hook reads the current local transcript on demand. Totals, the local date and hashed identifiers for deduplication live in `inkmeter/usage.json` under `CODEX_HOME` or `%USERPROFILE%\.codex`. No prompt, reply, transcript path or raw ID is saved in that file. Optional wallpaper data stays in the client's IndexedDB.
 - Counting runs offline. The optional launcher uses verified loopback connections. The Codex application manages its own network traffic independently.
+
+## Switching chats
+
+Select another chat to see its session total. In the example, the session changes from **3.2M** to **1.95M** while today’s total stays at **18.5M**. The sidebar animation is slowed down for clarity.
+
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/media/preview-dark-en.png">
+  <img width="100%" src="docs/media/switch-chats.gif" alt="The sidebar highlight follows the selected chat and the footer shows its usage.">
+</picture>
 
 ## Controls
 

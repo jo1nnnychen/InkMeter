@@ -20,8 +20,12 @@
     }
   }catch{available=2}
   const st=img?getComputedStyle(img):null;
+  const api=window[Symbol.for('inkmeter.layer.v2')];
+  const tiles=[...document.querySelectorAll('[data-ink-tile] > div')];
   const facts={
-    host:+!!el,art:+!!img,loaded:+!!img?.naturalWidth,shown:+!!(el?.hasAttribute('data-has-image')&&[...document.querySelectorAll('[data-app-shell-main-surface="default"]')].some(m=>getComputedStyle(m).backgroundImage.includes('url('))||st&&st.display!=='none'&&st.visibility!=='hidden'),opacity:Math.round(100*(Number(st?.opacity)||0)),
+    ...(api?.coverage?.()||{menu:0,bar:0,rail:0,chat:0}),
+    options:+!!api?.regions,legacy:+!!api?.legacy,top:+(saved?.region==='top'),gradient:+!!saved?.gradient,
+    host:+!!el,art:+!!img,loaded:+!!img?.naturalWidth,shown:+!!(el?.hasAttribute('data-has-image')&&tiles.some(t=>t.getClientRects().length&&getComputedStyle(t).backgroundImage.includes('url('))),opacity:Math.round(100*(Number(st?.opacity)||0)),
     night:+!!el?.hasAttribute('data-dark'),lighten:+(st?.mixBlendMode==='lighten'),darken:+(st?.mixBlendMode==='darken'),
     restricted:+matchMedia('(prefers-contrast:more),(forced-colors:active),(prefers-reduced-transparency:reduce)').matches,
     database:available,saved:+(saved?.blob instanceof Blob),fade:Math.round(Number(saved?.fade)||0)

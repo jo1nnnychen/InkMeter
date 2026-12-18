@@ -1,4 +1,4 @@
-﻿param([switch]$Settings,[switch]$CheckOnly,[ValidateSet('compact','status','off')][string]$MeterAction,[ValidateSet('wallcheck','glass','glasscheck','glassoff','cleanup')][string]$ThemeAction)
+﻿param([switch]$Settings,[switch]$CheckOnly,[switch]$VerifyTurnsOnly,[ValidateSet('compact','status','off')][string]$MeterAction,[ValidateSet('wallcheck','glass','glasscheck','glassoff','cleanup')][string]$ThemeAction)
 $ErrorActionPreference='Stop'
 $langRuntime=Join-Path $PSScriptRoot '..\plugins\inkmeter\scripts\runtime.ps1'
 if(!(Test-Path -LiteralPath $langRuntime)){Write-Host 'Missing runtime.ps1. Extract the full ZIP. 缺少 runtime.ps1，请完整解压。';exit 1}
@@ -6,8 +6,18 @@ if(!(Test-Path -LiteralPath $langRuntime)){Write-Host 'Missing runtime.ps1. Extr
 $script:inkChinese=(Get-InkLanguage) -match '^zh([_-]|$)'
 if($ThemeAction -and $MeterAction){throw (Get-InkText 'Check one item at a time.' '一次只能检查一项。')}
 $only=if($ThemeAction){$ThemeAction}else{$MeterAction}
+function Start-InkReceiptCheck([int]$ClientId) {
+  $worker=Join-Path $PSScriptRoot 'verify-turns.cjs'
+  if(!(Test-Path -LiteralPath $worker -PathType Leaf)){return}
+  $existing=Get-CimInstance Win32_Process -Filter "Name='node.exe' OR Name='cua_node.exe'" |
+    Where-Object { $_.ExecutablePath -eq $node -and $_.CommandLine -and
+      $_.CommandLine.IndexOf($worker,[StringComparison]::OrdinalIgnoreCase) -ge 0 -and
+      $_.CommandLine -match "\s$ClientId\s*$" } | Select-Object -First 1
+  if($existing){return}
+  Start-Process -FilePath $node -ArgumentList @(('"{0}"' -f $worker),"$ClientId") -WorkingDirectory $PSScriptRoot -WindowStyle Hidden
+}
 function Show-InkNotice([string]$Text) {
-  if($CheckOnly -or $only){throw $Text}
+  if($CheckOnly -or $VerifyTurnsOnly -or $only){throw $Text}
   Add-Type -AssemblyName System.Windows.Forms
   Add-Type -AssemblyName System.Drawing
   $notice=New-Object System.Windows.Forms.NotifyIcon
@@ -35,6 +45,11 @@ try {
   }
   $main=Get-InkClient
   if($CheckOnly){[pscustomobject]@{Store=$pkg.Version.ToString();Node=(& $node -v);Running=[bool]$main;Compatible=[bool]($main -and $main.CommandLine -match '--inkmeter-local-wallpaper')};return}
+  if($VerifyTurnsOnly){
+    if(!$main -or $main.CommandLine -notmatch '(?:^|\s)--inkmeter-local-wallpaper(?:\s|$)'){throw 'InkMeter is not active'}
+    Start-InkReceiptCheck $main.ProcessId
+    return
+  }
   if($only -and !$main){throw (Get-InkText 'No running InkMeter window was found.' '未检测到已启动的墨尺窗口。')}
   if($main){
     if($main.CommandLine -notmatch '(?:^|\s)--inkmeter-local-wallpaper(?:\s|$)' -or $main.CommandLine -notmatch '(?:^|\s)--remote-debugging-port=(\d+)(?:\s|$)'){
@@ -45,11 +60,11 @@ try {
     $Settings=$true
   }else{
     Add-Type -AssemblyName System.Windows.Forms
-    $consent=[System.Windows.Forms.MessageBox]::Show((Get-InkText "Codex will open a random debugging port on 127.0.0.1 until you fully quit Codex. Other local programs that can reach it could read or control the window. Continue only on a trusted device. InkMeter disconnects after loading. Continue?" "这次启动会让 Codex 在本机 127.0.0.1 开启一个随机调试端口，直到完全退出 Codex。同机能访问此端口的程序可能读取或控制窗口。仅在信任这台电脑上的其他程序时使用。启动器加载完即退出。是否继续？"),(Get-InkText 'InkMeter · Launch Codex' '墨尺 · 启动带壁纸的 Codex'),'OKCancel','Information','Button2')
+    $consent=[System.Windows.Forms.MessageBox]::Show((Get-InkText "Codex will open a random debugging port on 127.0.0.1 until you fully quit Codex. Other local programs that can reach it could read or control the window. Continue only on a trusted device. InkMeter disconnects after loading. A local usage check runs until you quit Codex. Continue?" "这次启动会让 Codex 在本机 127.0.0.1 开启一个随机调试端口，直到完全退出 Codex。同机能访问此端口的程序可能读取或控制窗口。仅在信任这台电脑上的其他程序时使用。墨尺加载后断开调试连接，本地用量核对进程随 Codex 退出。是否继续？"),(Get-InkText 'InkMeter · Launch Codex' '墨尺 · 启动带壁纸的 Codex'),'OKCancel','Information','Button2')
     if($consent -ne [System.Windows.Forms.DialogResult]::OK){return}
     $port=Get-Random -Minimum 49152 -Maximum 65536
     $argsList=@('--remote-debugging-address=127.0.0.1',"--remote-debugging-port=$port",'--inkmeter-local-wallpaper')
-    # The explicitly requested interactive Codex window is the only app launched.
+    # Codex is the only visible process. The local usage check has no window.
     Start-Process -FilePath $appExe -ArgumentList $argsList -WorkingDirectory (Split-Path -Parent $appExe) -WindowStyle Normal
     for($i=0;$i -lt 24;$i++){
       Start-Sleep -Milliseconds 450
@@ -69,6 +84,7 @@ try {
         if(!((Get-Item -LiteralPath $data -Force).Attributes -band [IO.FileAttributes]::ReparsePoint)){
           $marker=Join-Path $data 'ui.installed'
           if(!(Test-Path -LiteralPath $marker)){[IO.File]::Open($marker,[IO.FileMode]::CreateNew).Dispose()}
+          if($mode -in 'auto','settings'){try{Start-InkReceiptCheck $main.ProcessId}catch{Write-Warning $_.Exception.Message}}
         }
       }
       return
@@ -80,6 +96,6 @@ try {
     default {throw (Get-InkText 'No ready Codex main window found. Restore the window and run Launch.cmd once the application is ready.' '没找到可用的 Codex 主窗口。请恢复窗口，等待界面加载后再双击一次启动器。')}
   }
 } catch {
-  if($CheckOnly -or $only){throw}
+  if($CheckOnly -or $VerifyTurnsOnly -or $only){throw}
   Show-InkNotice $_.Exception.Message
 }

@@ -1,6 +1,6 @@
 {
   "name": "inkmeter",
-  "version": "2.1.0",
+  "version": "2.2.0",
   "description": "Local token counts for Codex. 在本机统计 Codex 用量。",
   "author": {
     "name": "InkMeter Local"

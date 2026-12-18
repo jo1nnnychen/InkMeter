@@ -1,12 +1,12 @@
 **English** | [简体中文](使用说明.md)
 
-# InkMeter 2.1.0
+# InkMeter 2.2.0
 
-[Download for Windows](https://github.com/jo1nnnychen/InkMeter/releases/tag/v2.1.0)
+[Download for Windows (ZIP)](https://github.com/jo1nnnychen/InkMeter/archive/refs/heads/main.zip)
 
 Local token totals and an optional Liquid Glass interface for the Microsoft Store edition of Codex on Windows. InkMeter is an independent project. Its footer, usage details and wallpaper panel follow the Codex display language. Chinese interfaces use Simplified Chinese. Other languages use English.
 
-[Dark preview](docs/media/preview-dark-en.png) · [Light preview](docs/media/preview-light-en.png) · [Usage details](#reading-the-footer) · [Switching chats](#switching-chats)
+[Background settings](#background-settings) · [Dark preview](docs/media/preview-dark-en.png) · [Light preview](docs/media/preview-light-en.png) · [Usage details](#reading-the-footer) · [Switching chats](#switching-chats)
 
 The examples use synthetic data and blurred placeholders for project and chat names. Select **简体中文** above for the Chinese guide and matching demos.
 
@@ -15,10 +15,17 @@ The examples use synthetic data and blurred placeholders for project and chat na
   <img width="100%" src="docs/media/preview-light-en.png" alt="InkMeter shows 614K for this turn, 3.2M for the session and 18.5M today. The sidebar uses blurred placeholders.">
 </picture>
 
+## What’s new in 2.2.0
+
+- **Background controls.** Right-click the token readout or press **Ctrl + Alt + B**. Pick **Top only**, **Chat** or **Window**. Adjust transparency from 0% to 100% and turn the bottom fade on or off. [See the controls](#background-settings).
+- **More room for answers.** The readout hides while a question leaves only one line for typing. It returns when the toolbar expands. Counting continues in the background.
+- **Local recovery.** When you start Codex with **Launch.cmd**, InkMeter can recover completed turns missed by the Stop hook. The hook and recovery process use the same identifiers to prevent double counting. Aborted turns are skipped.
+- **Glass refinements.** The title bar and sidebar meet more smoothly. The settings search field has a single outline.
+
 ## Installation
 
 1. **Read this before enabling the optional interface.** The statistics plugin alone opens no port. After you consent, the wallpaper launcher starts Codex with a random debug port on `127.0.0.1`. Other local programs with access to the port could read or control the window. InkMeter disconnects after loading. **The port may remain open until you fully quit Codex.** Only enable it on a trusted device. The regular Codex shortcut remains available.
-2. Extract the complete `InkMeter-v2.1.0.zip` to a local folder you can keep. Double-click **Install.cmd**. Keep the hidden `.agents` folder. No npm install is required.
+2. Extract the complete `InkMeter-main.zip` to a local folder you can keep. Double-click **Install.cmd**. Keep the hidden `.agents` folder. No npm install is required.
 3. In Codex, review the InkMeter Stop hook under Settings → Hooks. The Windows command runs `scripts/stop.ps1` and then `scripts/report.cjs` inside the plugin. Approve it only after review. Start a new local chat. If the hook is missing, save work, fully exit Codex from the tray and reopen it.
 4. For the optional compact footer and glass, save your work, fully quit ChatGPT / Codex and double-click **Launch.cmd**. Read the consent dialog. A wallpaper image is optional. With the regular shortcut you still get the original hook notification.
 
@@ -33,9 +40,10 @@ Setup, the hook and the launcher look for Node.js 22+ in PATH, then Program File
   <img width="100%" src="docs/media/token-details-en.gif" alt="Hovering over the footer reveals input and output tokens, cache percentage and response speed.">
 </picture>
 
-- Only valid completed local turns observed since installation are counted. No history import. Duplicate, nested and subagent Stop events are excluded. Session totals span days. The local calendar day updates at the next valid Stop. Messages are snapshots.
+- Only completed local turns since installation are counted. Duplicate, nested and subagent Stop events are excluded. Session totals span days. The daily total follows the local date and updates with the next valid receipt. Messages are snapshots.
 - Turn accounting follows the client's usage records, including the existing legacy fallback. Cache percentage is cached input divided by input. Speed uses the final message timing when available, otherwise the whole turn or a dash. Counts are informational.
 - The hook reads the current local transcript on demand. Totals, the local date and hashed identifiers for deduplication live in `inkmeter/usage.json` under `CODEX_HOME` or `%USERPROFILE%\.codex`. No prompt, reply, transcript path or raw ID is saved in that file. Optional wallpaper data stays in the client's IndexedDB.
+- With **Launch.cmd**, a local Node process checks completed turns while Codex is open. It follows local usage records, skips aborted turns and fills gaps when Stop did not run. Both writers share a lock and check the same session and turn identifiers. Backfilling updates the totals without generating a new notification. The check exits when Codex closes or InkMeter is disabled. The standard Codex shortcut uses Stop alone.
 - Counting runs offline. The optional launcher uses verified loopback connections. The Codex application manages its own network traffic independently.
 
 ## Switching chats
@@ -46,6 +54,25 @@ Select another chat to see its session total. In the example, the session change
   <source media="(prefers-reduced-motion: reduce)" srcset="docs/media/preview-dark-en.png">
   <img width="100%" src="docs/media/switch-chats-en.gif" alt="The sidebar highlight follows the selected chat and the footer shows its usage.">
 </picture>
+
+## Background settings
+
+Right-click the readout or press **Ctrl + Alt + B**. Choose a local JPG, PNG or WebP up to 24 MB. Try the [sample wallpaper](docs/media/silk.webp) included in the download.
+
+**Top only** keeps the image above the conversation. **Chat** covers the conversation area. **Window** extends it across the header and sidebar. At 0% transparency the image is fully visible. At 100% it disappears. **Fade out at bottom** stays within the selected area.
+
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/media/background-en.png">
+  <img width="100%" src="docs/media/background-en.gif" alt="The Background panel switches between Top only, Window and Chat, adjusts transparency and toggles the bottom fade.">
+</picture>
+
+Select **Done** to save locally or **Esc** to cancel the preview. If an older window still has the previous shortcut, press **Ctrl + Alt + Shift + B** until you relaunch. [View a still image](docs/media/background-en.png).
+
+## Answering a question
+
+The single-line composer stays clear for your answer. When the toolbar returns, InkMeter shows the readout again without changing how it counts tokens.
+
+<img width="100%" src="docs/media/question-en.png" alt="A sample PDF question with two choices and an unobstructed single-line composer below.">
 
 ## Display language
 
@@ -71,4 +98,4 @@ Run the installer from a complete new copy to update while keeping totals. Keep 
 
 ## Tests
 
-Run `node --test tests/inkmeter.test.cjs` on Node 22+. Tests use synthetic data. Use an isolated `CODEX_HOME` for installation tests and avoid including personal transcripts in bug reports.
+Run `node --test tests/inkmeter.test.cjs tests/receipts.test.cjs tests/ui.test.cjs` on Node 22+. Tests use synthetic data. The UI test requires Playwright, pngjs and Microsoft Edge and is skipped when they are unavailable. Use an isolated `CODEX_HOME` for installation tests and avoid including personal transcripts in bug reports.

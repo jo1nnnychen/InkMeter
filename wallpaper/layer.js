@@ -2,11 +2,17 @@
   'use strict';
   if (window!==window.top || location.protocol!=='app:' || location.host!=='-' || location.pathname!=='/index.html') return 'wrong-page';
   if(!document.body || document.visibilityState!=='visible' || innerWidth<350 || innerHeight<325 || !document.querySelector('#root, #app, [data-codex-window-type], main')) return 'waiting';
-  const tag='inkmeter-wallpaper-v2';
-  if(document.getElementById(tag)){
-    if(openSettings) document.getElementById(tag).dispatchEvent(new Event('ink-open'));
+  const tag='inkmeter-wallpaper-v2',key=Symbol.for('inkmeter.layer.v2');
+  const old=document.getElementById(tag);
+  if(old && (window[key]?.regions || old===document.activeElement)){
+    if(openSettings)old.dispatchEvent(new Event('ink-open'));
     return 'ready';
   }
+  window[key]?.stop?.();
+  // Pre-2.0 windows have a captured shortcut with no removal API. Keep the
+  // legacy host intact until the window closes and expose a second shortcut.
+  if(old?.isConnected)old.id='inkmeter-wallpaper-legacy';
+  const legacy=!!document.getElementById('inkmeter-wallpaper-legacy');
   const host=document.createElement('div');
   host.id=tag;
   const shadow=host.attachShadow({mode:'closed'});
@@ -22,13 +28,15 @@
   $('#drop').prepend(thumb);
   const panel=$('dialog'), fade=$('#fade'), preview=$('#preview'), choose=$('#choose'),
     file=$('#file'), msg=$('#message'), save=$('#save'), remove=$('#remove'), drop=$('#drop');
+  const regions=[...shadow.querySelectorAll('input[name=region]')],gradient=$('#gradient');
   const backdrop=document.createElement('img');
   backdrop.alt='';backdrop.draggable=false;backdrop.setAttribute('aria-hidden','true');
   backdrop.style.cssText='position:fixed!important;inset:0!important;display:none;width:100vw!important;height:100vh!important;max-width:none!important;max-height:none!important;object-fit:cover!important;object-position:center!important;pointer-events:none!important;user-select:none!important;z-index:2147483550!important;';
 
   const dark=matchMedia('(prefers-color-scheme:dark)');
   const restricted=matchMedia('(prefers-contrast:more), (forced-colors:active), (prefers-reduced-transparency:reduce)');
-  let saved={fade:88,blob:null}, draft={...saved}, url='', current=null, seq=0, waiting=false, volatile=false;
+  const defaults={fade:65,blob:null,region:'top',gradient:true,mono:false};
+  let saved={...defaults}, draft={...saved}, url='', current=null, seq=0, waiting=false, volatile=false;
   const clientLanguage=__CLIENT_LANGUAGE__;
   let lang=clientLanguage(),zh=lang==='zh-CN',lastMessage='';
   const en={
@@ -47,9 +55,12 @@
   }
   function localize(){
     panel.lang=host.lang=lang;
-    $('#ink-title').textContent=zh?'聊天背景':'Chat background';
+    $('#ink-title').textContent=zh?'背景设置':'Background';
     $('#close').title=zh?'取消更改 (Esc)':'Cancel changes (Esc)';
     $('#close').setAttribute('aria-label',zh?'取消更改':'Cancel changes');
+    $('legend').textContent=zh?'显示范围':'Show image in';
+    regions.forEach((r,i)=>r.nextElementSibling.textContent=(zh?['仅顶部','聊天区','全窗口']:['Top only','Chat','Window'])[i]);
+    $('.blend span').textContent=zh?'底部渐隐':'Fade out at bottom';
     $('label[for=fade]').textContent=zh?'图片透明度':'Image transparency';
     $('#scale').firstElementChild.textContent=zh?'更清晰':'More visible';
     $('#scale').lastElementChild.textContent=zh?'完全透明':'Transparent';
@@ -84,7 +95,98 @@
 
   const paper=new CSSStyleSheet();
 
-  let previousRule=null;
+  // Each native surface clips its own non-interactive slice of the same image.
+  // Never apply opacity, masks or a filter to an ancestor of actual controls.
+  const menu='[data-app-shell-frame][data-app-shell-application-menu-bar="true"] > .h-toolbar-sm';
+  const title='[data-app-shell-titlebar],[data-window-titlebar]';
+  const rail='.app-shell-left-panel:not([data-app-shell-floating-left-panel],[data-app-shell-floating-left-panel] *)';
+  const main='[data-app-shell-main-surface="default"]';
+  const bars=[menu,title,'[data-app-shell-header-toolbar]'].join(',');
+  const surfaces=[bars,rail,main,'[data-app-shell-frame]','[data-app-shell-workspace-row]'].join(',');
+  const tiles=new Map();
+  let frame=0,source='',watching=false;
+  const bounds=new ResizeObserver(queueArt);
+  const shell=new MutationObserver(records=>{
+    if([...tiles.keys()].some(n=>!n.isConnected) || records.some(r=>
+      r.type==='attributes' || [...r.addedNodes,...r.removedNodes].some(n=>n.nodeType===1&&
+        !n.matches('[data-ink-tile]')&&(n.matches(surfaces)||n.querySelector(surfaces))))){observeArt();queueArt();}
+  });
+  function queueArt(){
+    if(watching&&!frame)frame=requestAnimationFrame(layoutArt);
+  }
+  function release(node,tile){
+    tile.remove();tiles.delete(node);
+    node.removeAttribute('data-ink-ground');
+  }
+  function clearArt(){
+    watching=false;cancelAnimationFrame(frame);frame=0;
+    bounds.disconnect();shell.disconnect();
+    for(const [node,tile] of tiles)release(node,tile);
+    if(source){source='';paper.replaceSync('');}
+  }
+  function coverage(){
+    const visible=sel=>[...document.querySelectorAll(sel)].some(n=>n.getBoundingClientRect().width>0&&n.getBoundingClientRect().height>0);
+    return {menu:+visible(menu),bar:+visible(title),rail:+visible(rail),chat:+visible(main)};
+  }
+  function layoutArt(){
+    frame=0;
+    if(!watching)return;
+    const chat=draft.region==='chat',top=draft.region==='top';
+    const items=[];
+    let end=0;
+    for(const node of document.querySelectorAll(surfaces)){
+      const r=node.getBoundingClientRect();
+      if(r.width<1||r.height<1||r.bottom<=0||r.right<=0||r.top>=innerHeight||r.left>=innerWidth)continue;
+      if(node.matches(bars)&&r.top<150&&r.bottom<=Math.min(210,innerHeight/2))end=Math.max(end,r.bottom);
+      if(node.matches(main)?top:(chat||!node.matches([menu,title,rail].join(','))))continue;
+      items.push({node,r,x:r.left+node.clientLeft,y:r.top+node.clientTop,static:getComputedStyle(node).position==='static'});
+    }
+    // Limit the fade to the actual combined menu and toolbar, even when zoomed.
+    const height=top?end:innerHeight;
+    const keep=new Set();
+    for(const {node,r,x,y,static:isStatic} of items){
+      if(y>=height||r.bottom<=0)continue;
+      keep.add(node);
+      let tile=tiles.get(node);
+      if(!tile){
+        tile=document.createElement('div');tile.inert=true;
+        tile.setAttribute('aria-hidden','true');tile.setAttribute('data-ink-tile','');
+        tile.append(document.createElement('div'));
+        node.setAttribute('data-ink-ground',isStatic?'relative':'positioned');
+        node.append(tile);tiles.set(node,tile);
+      }
+      const layer=tile.firstElementChild.style;
+      layer.left=-x+'px';layer.top=-y+'px';layer.height=height+'px';
+      layer.opacity=String(1-draft.fade/100);
+      layer.maskImage=draft.gradient?'linear-gradient(black 28%, transparent)':'none';
+      layer.filter=draft.mono?'grayscale(1)':'none';
+    }
+    for(const [node,tile] of tiles)if(!keep.has(node))release(node,tile);
+  }
+  function observeArt(){
+    bounds.disconnect();
+    for(const node of document.querySelectorAll(surfaces))bounds.observe(node);
+  }
+  function renderArt(live){
+    if(!live){if(watching)clearArt();return;}
+    if(!watching){
+      watching=true;
+      shell.observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['data-app-shell-application-menu-bar','data-app-shell-sidebar-open']});
+      observeArt();
+    }
+    if(source!==backdrop.src){
+      source=backdrop.src;
+      paper.replaceSync(
+        '[data-ink-ground]{isolation:isolate!important}'+
+        '[data-ink-ground="relative"]{position:relative!important}'+
+        '[data-ink-tile]{position:absolute!important;inset:0!important;z-index:-1!important;overflow:clip!important;contain:strict!important;pointer-events:none!important}'+
+        '[data-ink-tile]>div{position:absolute!important;width:100vw!important;pointer-events:none!important;'+
+        'background:center center / cover no-repeat url('+JSON.stringify(source)+')!important}');
+    }
+    queueArt();
+  }
+
+
   function theme(){
     const root=document.documentElement;
     const name=root.getAttribute('data-ink-glass')||root.getAttribute('data-theme')||root.getAttribute('data-color-scheme')||root.style.colorScheme||'';
@@ -96,15 +198,12 @@
     host.toggleAttribute('data-dark',isDark);
     backdrop.style.mixBlendMode=isDark?'lighten':'darken';
     const live=!!(!restricted.matches && current && draft.fade<100 && backdrop.src);
-    const bg=isDark?'32 32 32':'248 248 248';
-    const tone='rgb('+bg+' / '+(draft.fade/100)+')';
-    // Put the picture underneath the chat. It cannot cover text, uploaded images or the toolbar.
-    const source=live?'url('+JSON.stringify(backdrop.src)+')':'none';
-    const css=live?'[data-app-shell-main-surface="default"]{background-color:rgb('+bg+')!important;background-image:linear-gradient('+tone+','+tone+'),'+source+'!important;background-position:center!important;background-size:cover!important;background-repeat:no-repeat!important;background-blend-mode:normal,'+(draft.mono?'luminosity':'normal')+'!important}':'';
-    if(previousRule!==css){paper.replaceSync(css);previousRule=css;}
+    renderArt(live);
     host.toggleAttribute('data-has-image',live);
     backdrop.style.display='none';
     preview.style.filter=draft.mono?'grayscale(1)':'none';
+    preview.style.opacity=String(1-draft.fade/100);
+    preview.style.maskImage=draft.gradient?'linear-gradient(black 28%, transparent)':'none';
   }
   backdrop.onerror=()=>{
     if(!current)return;
@@ -126,8 +225,11 @@
     }
     preview.hidden=!current;
     choose.querySelector('span').textContent=zh?(current?'更换图片':'选择图片'):(current?'Replace image':'Choose image');
-    $('#caption').textContent=zh?(current?'按 Ctrl + Alt + B 随时调整背景':'可拖入 JPG、PNG 或 WebP 图片，仅保存在本机'):
-      (current?'Press Ctrl + Alt + B to change your background.':'Drop a JPG, PNG or WebP here. Stored locally.');
+    const shortcut=legacy?'Ctrl + Alt + Shift + B':'Ctrl + Alt + B';
+    $('#caption').textContent=zh?(current?'按 '+shortcut+' 随时调整背景':'可拖入 JPG、PNG 或 WebP 图片，仅保存在本机'):
+      (current?'Press '+shortcut+' to change your background.':'Drop a JPG, PNG or WebP here. Stored locally.');
+    for(const r of regions)r.checked=r.value===draft.region;
+    gradient.checked=draft.gradient;
     remove.disabled=!current||waiting;
     fade.value=String(draft.fade);$('#value').textContent=draft.fade+'%';
     fade.setAttribute('aria-valuetext',draft.fade+(zh?'% 透明':'% transparent'));
@@ -183,7 +285,7 @@
       canvas.width=canvas.height=1;
       if(!blob)throw new Error();
       if(ticket!==seq || !panel.open)return;
-      draft={blob,fade:draft.fade===100?88:draft.fade};paint();
+      draft={...draft,blob};paint();
       if(restricted.matches)message('系统对比度或透明度偏好已暂时隐藏背景。');
     }catch{if(ticket===seq)message('无法读取这张图片，请换一张。');}
     finally{bitmap?.close();if(ticket===seq||!panel.open)save.disabled=false;}
@@ -194,32 +296,37 @@
     e.preventDefault();e.stopPropagation();drop.classList.toggle('drag',k==='dragenter'||k==='dragover');
     if(k==='drop')pick(e.dataTransfer.files[0]);
   });
+  for(const r of regions)r.onchange=()=>{if(r.checked){draft.region=r.value;paint();}};
+  gradient.onchange=()=>{draft.gradient=gradient.checked;paint();};
   fade.oninput=()=>{draft.fade=Number(fade.value);paint();};
-  remove.onclick=()=>{seq++;save.disabled=false;draft={blob:null,fade:88};message('点“完成”后移除本地背景图片。');paint();};
+  remove.onclick=()=>{seq++;save.disabled=false;draft={...defaults};message('点“完成”后移除本地背景图片。');paint();};
   $('#close').onclick=cancel;
   panel.oncancel=e=>{e.preventDefault();cancel();};
   panel.addEventListener('click',e=>{if(e.target===panel){const r=panel.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)cancel();}});
   save.onclick=async()=>{
     if(waiting)return;
-    waiting=true;save.disabled=choose.disabled=remove.disabled=fade.disabled=true;
+    waiting=true;
+    const controls=[save,choose,remove,fade,gradient,...regions];
+    controls.forEach(el=>el.disabled=true);
     try{
       if(!volatile)await storage(draft);
       saved={...draft};panel.close();
     }catch{message('未能保存图片。请释放本地空间，或按 Esc 撤销更改。');}
-    finally{waiting=false;choose.disabled=fade.disabled=save.disabled=false;paint();}
+    finally{waiting=false;controls.forEach(el=>el.disabled=false);paint();}
   };
   const events=new AbortController();
   window.addEventListener('keydown',e=>{
-    if(e.ctrlKey&&e.altKey&&!e.shiftKey&&!e.metaKey&&e.code==='KeyB'&&!e.repeat){
+    if(e.ctrlKey&&e.altKey&&e.shiftKey===legacy&&!e.metaKey&&e.code==='KeyB'&&!e.repeat){
       e.preventDefault();e.stopImmediatePropagation();panel.open?cancel():show();
     }
   },{capture:true,signal:events.signal});
+  window.addEventListener('resize',queueArt,{signal:events.signal});
   host.addEventListener('ink-open',show);
   dark.addEventListener('change',theme);
   restricted.addEventListener('change',theme);
   const watch=new MutationObserver(theme);
-  const key=Symbol.for('inkmeter.layer.v2');
-  window[key]={language:()=>lang,bindLanguage,stop(){
+  window[key]={regions:true,legacy,coverage,language:()=>lang,bindLanguage,stop(){
+    clearArt();
     languageWatch.disconnect();navWatch.disconnect();
     ++seq;events.abort();watch.disconnect();dark.removeEventListener('change',theme);
     restricted.removeEventListener('change',theme);
@@ -235,8 +342,9 @@
   try{
     const config=await Promise.race([storage(),new Promise((_,fail)=>setTimeout(()=>fail(Error('timeout')),3000))]);
     if(config?.blob instanceof Blob && /^image\/(png|jpeg|webp)$/.test(config.blob.type) &&
-       config.blob.size<36*1024*1024 && Number.isInteger(config.fade) && config.fade>=50 && config.fade<=100)
-      saved={blob:config.blob,fade:config.fade,mono:config.mono===true};
+       config.blob.size<36*1024*1024 && Number.isInteger(config.fade) && config.fade>=0 && config.fade<=100)
+      saved={blob:config.blob,fade:config.fade,mono:config.mono===true,
+        region:regions.some(el=>el.value===config.region)?config.region:'chat',gradient:config.gradient===true};
   }catch{volatile=true;}
   draft={...saved};paint();
   if(openSettings)show();

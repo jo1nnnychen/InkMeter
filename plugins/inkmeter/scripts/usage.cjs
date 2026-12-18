@@ -1,5 +1,5 @@
 'use strict';
-// Local Stop receipts only. No prompt text, transcript paths, credentials or raw IDs.
+// Shared by Stop and the local completion check. Both use the very same lock and IDs.
 const fs = require('node:fs');
 const path = require('node:path');
 const {createHash, randomBytes} = require('node:crypto');
@@ -7,7 +7,7 @@ const digest = value => createHash('sha256').update(value).digest('hex').slice(0
 const count = value => Number.isSafeInteger(value) && value>=0;
 const dayKey = d => [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
 
-function record(home, sessionId, turnId, total, now = new Date()) {
+function record(home, sessionId, turnId, total, now = new Date(), completed = now) {
   if(!count(total)||typeof sessionId!=='string'||!sessionId||typeof turnId!=='string'||!turnId||
      !path.isAbsolute(home)||/^[/\\]{2}/.test(home))throw Error('Invalid local receipt');
   const dir=path.join(home,'inkmeter');
@@ -36,9 +36,11 @@ function record(home, sessionId, turnId, total, now = new Date()) {
     if(state.v!==1||!state.sessions||Array.isArray(state.sessions)||typeof state.sessions!=='object'||!count(state.today))throw Error('Unexpected usage file');
     const session=state.sessions[key]??={n:0,ids:[]};
     if(!count(session.n)||!Array.isArray(session.ids))throw Error('Unexpected session');
-    if(day!==state.date){state.date=day;state.today=0;}
+    // Late receipts belong to their session but never roll a newer day backwards.
+    if(day>state.date){state.date=day;state.today=0;}
     if(!session.ids.includes(turn)){
-      session.n+=total;session.ids.push(turn);state.today+=total;
+      session.n+=total;session.ids.push(turn);
+      if(dayKey(completed)===state.date)state.today+=total;
       if(!count(session.n)||!count(state.today))throw Error('Receipt overflow');
       fs.writeFileSync(temp,JSON.stringify(state),{flag:'wx',mode:0o600,flush:true});
       for(;;){

@@ -139,7 +139,7 @@ async function main(){
       if(mode==='cleanup')return results.every(s=>s==='ready:clean')?0:4;
       if(simple){
         const themeResult=/^ready:(?:dark|light|contrast|off|solid);blur=[01];motion=[01](?:;[a-z]{3,12}=\d{1,6}\/\d{1,6}){8}$/;
-        const states=results.filter(s=>typeof s==='string' && (themeModes.includes(mode)?(themeResult.test(s)||/^ready:wall(?:;[a-z]{2,12}=\d{1,3}){12}$/.test(s)||s==='not-loaded'):/^(?:ready:[a-z]+(?:;row=(?:footer|composer|none);gap=-?\d+;width=\d+;fit=\d+)?|not-loaded)$/.test(s)));
+        const states=results.filter(s=>typeof s==='string' && (themeModes.includes(mode)?(themeResult.test(s)||/^ready:wall(?:;[a-z]{2,12}=\d{1,3}){20}$/.test(s)||s==='not-loaded'):/^(?:ready:[a-z]+(?:;row=(?:footer|composer|none);gap=-?\d+;width=\d+;fit=\d+)?|not-loaded)$/.test(s)));
         if(states.length){console.log(states.join('\n'));return states.some(s=>s.startsWith('ready:'))?0:4;}
       }
       if(results.includes('ready'))return 0;

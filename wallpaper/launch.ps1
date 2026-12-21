@@ -69,7 +69,7 @@ try {
   $node=Find-InkNode
   if(!(Test-Path -LiteralPath $appExe) -or !(Test-Path -LiteralPath $node)){throw (Get-InkText 'Codex desktop or Node.js 22+ was not found.' '未找到桌面客户端或 Node.js 22 运行环境。')}
   $entry=Join-Path $PSScriptRoot 'attach.cjs'
-  foreach($file in 'attach.cjs','layer.js','panel.css','panel.html','meter.js','meter.css','glass.js','glass.css','frames.cjs','locale.cjs'){
+  foreach($file in 'attach.cjs','layer.js','panel.css','panel.html','meter.js','meter.css','glass.js','glass.css','frames.cjs','contrast.cjs','locale.cjs'){
     if(!(Test-Path -LiteralPath (Join-Path $PSScriptRoot $file))){throw (Get-InkText 'Missing interface files. Extract the full ZIP again.' '缺少背景组件，请恢复整个文件夹。')}
   }
   function Get-InkClient {

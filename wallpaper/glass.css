@@ -322,7 +322,7 @@
     color:var(--lg-ink);
   }
   :root[data-ink-glass] [data-ink-lens="compose"] :is(.ProseMirror[contenteditable="true"],textarea) {
-    caret-color:var(--lg-ink); color:var(--lg-ink);
+    caret-color:var(--im-caret,var(--lg-ink)); color:var(--lg-ink);
   }
 
   :root[data-ink-glass] [data-app-shell-main-surface="default"] {
@@ -377,6 +377,24 @@
 }
 
 /* The host resets the composer border inside the components cascade layer. */
+@media (forced-colors:none) and (prefers-contrast:no-preference) and (prefers-reduced-transparency:no-preference) {
+  :root[data-ink-glass="dark"] {--im-reverse:#080808}
+  :root[data-ink-glass="light"] {--im-reverse:#fff}
+  :root[data-ink-glass] [data-ink-lens="compose"] ::highlight(inkmeter-contrast){
+    color:var(--im-reverse);
+    text-shadow:none;
+  }
+  :root[data-ink-glass] [data-ink-lens="compose"] .ProseMirror[data-ink-adaptive] {
+    text-shadow:none!important;
+  }
+  :root[data-ink-glass] [data-ink-lens="compose"] [data-ink-adaptive="inverse"] p::before,
+  :root[data-ink-glass] [data-ink-lens="compose"] textarea[data-ink-adaptive="inverse"]::placeholder,
+  :root[data-ink-glass] [data-ink-lens="compose"] textarea[data-ink-adaptive="inverse"] {
+    color:var(--im-reverse)!important;
+    text-shadow:none!important;
+  }
+}
+
 @layer components {
   @media (prefers-reduced-transparency:no-preference) and (forced-colors:none) and (prefers-contrast:no-preference) {
     :root[data-ink-glass] [data-ink-lens="compose"][class*="ComposerSurface-"]:not([data-composer-drag-active]) {

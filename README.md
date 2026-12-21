@@ -1,8 +1,8 @@
 **English** | [简体中文](使用说明.md)
 
-# InkMeter 2.3.0
+# InkMeter 2.4.0
 
-[Download InkMeter v2.3.0 for Windows](https://github.com/jo1nnnychen/InkMeter/releases/tag/v2.3.0)
+[Download InkMeter v2.4.0 for Windows](https://github.com/jo1nnnychen/InkMeter/releases/tag/v2.4.0)
 
 Local token totals and an optional Liquid Glass interface for the Microsoft Store edition of Codex on Windows. InkMeter is an independent project. Its footer, usage details and wallpaper panel follow the Codex display language. Chinese interfaces use Simplified Chinese. Other languages use English.
 
@@ -15,7 +15,20 @@ The examples use synthetic data and blurred placeholders for project and chat na
   <img width="100%" src="docs/media/preview-light-en.png" alt="InkMeter shows 614K for this turn, 3.2M for the session and 18.5M today. The sidebar uses blurred placeholders.">
 </picture>
 
-## What’s new in 2.3.0
+## New in 2.4.0 · Adaptive text contrast
+
+Scroll a pale image behind the glass composer. Text over the image turns black while the rest of the same line stays white against the dark background. The token totals adjust too. This works automatically when glass is on.
+
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/media/contrast-en.png">
+  <img width="100%" src="docs/media/contrast-en.gif" alt="A pale trail map scrolls under the composer. Text over the map turns black while text on the dark side stays white.">
+</picture>
+
+[View a still image](docs/media/contrast-en.png) · The route and usage totals are fictional.
+
+InkMeter estimates brightness locally from loaded images, wallpaper and supported solid panels. It changes how text is painted without taking screenshots, uploading images or rewriting drafts. Browser restrictions may prevent sampling some cross-origin images. High contrast, reduced transparency and solid mode keep their existing colors.
+
+## 2.3.0 launcher and wallpaper updates
 
 - **Desktop and Start menu shortcuts.** Double-click **Create shortcuts.cmd** once, then open **Codex InkMeter**. No sign-in task or startup service is installed.
 - **Launch after a Store update.** InkMeter finds the installed version at launch and checks the interface again after loading. If the regular app is already open, you can let InkMeter wait for you to quit it from the tray.
@@ -25,7 +38,7 @@ The examples use synthetic data and blurred placeholders for project and chat na
 ## Installation
 
 1. **Read this before enabling the optional interface.** The statistics plugin alone opens no port. After you consent, the wallpaper launcher starts Codex with a random debug port on `127.0.0.1`. Other local programs with access to the port could read or control the window. InkMeter disconnects after loading. **The port may remain open until you fully quit Codex.** Only enable it on a trusted device. The regular Codex shortcut remains available.
-2. Extract the complete `InkMeter-v2.3.0.zip` to a local folder you can keep. Double-click **Install.cmd**. Keep the hidden `.agents` folder. No npm install is required.
+2. Extract the complete `InkMeter-v2.4.0.zip` to a local folder you can keep. Double-click **Install.cmd**. Keep the hidden `.agents` folder. No npm install is required.
 3. In Codex, review the InkMeter Stop hook under Settings → Hooks. The Windows command runs `scripts/stop.ps1` and then `scripts/report.cjs` inside the plugin. Approve it only after review. Start a new local chat. If the hook is missing, save work, fully exit Codex from the tray and reopen it.
 4. To use the optional interface, double-click **Create shortcuts.cmd** and open **Codex InkMeter** from the desktop or Start menu. You can also run **Launch.cmd** directly. Review the local debugging prompt each time you start a new InkMeter session.
 
@@ -105,4 +118,4 @@ Run the installer from a complete new copy to update while keeping totals. Keep 
 
 ## Tests
 
-Run `node --test tests/inkmeter.test.cjs tests/receipts.test.cjs tests/ui.test.cjs` on Node 22+. Tests use synthetic data. The UI test requires Playwright, pngjs and Microsoft Edge and is skipped when they are unavailable. Use an isolated `CODEX_HOME` for installation tests and avoid including personal transcripts in bug reports.
+Run `node --test tests/inkmeter.test.cjs tests/receipts.test.cjs tests/ui.test.cjs tests/contrast.test.cjs` on Node 22+. Tests use synthetic data. The UI test requires Playwright, pngjs and Microsoft Edge and is skipped when they are unavailable. Use an isolated `CODEX_HOME` for installation tests and avoid including personal transcripts in bug reports.

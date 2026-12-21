@@ -4,7 +4,7 @@
   if(!document.body || (openSettings&&(document.visibilityState!=='visible'||innerWidth<350||innerHeight<325)) || !document.querySelector('#root, #app, [data-codex-window-type], main')) return 'waiting';
   const tag='inkmeter-wallpaper-v2',key=Symbol.for('inkmeter.layer.v2');
   const old=document.getElementById(tag);
-  if(old && (window[key]?.backgroundReady===2 || old===document.activeElement)){
+  if(old && (window[key]?.backgroundReady===3 || old===document.activeElement)){
     if(openSettings)old.dispatchEvent(new Event('ink-open'));
     return 'ready';
   }
@@ -162,6 +162,7 @@
       layer.filter=draft.mono?'grayscale(1)':'none';
     }
     for(const [node,tile] of tiles)if(!keep.has(node))release(node,tile);
+    window.dispatchEvent(new Event('inkmeter-backdrop'));
   }
   function observeArt(){
     bounds.disconnect();
@@ -385,7 +386,7 @@
   dark.addEventListener('change',theme);
   restricted.addEventListener('change',theme);
   const watch=new MutationObserver(theme);
-  window[key]={regions:true,hasFallback:true,backgroundReady:2,legacy,coverage,
+  window[key]={regions:true,hasFallback:true,backgroundReady:3,legacy,coverage,
     stored:()=>({alternate:usingAlternate,saved:!!saved.blob,fade:saved.fade,region:saved.region,gradient:saved.gradient}),
     language:()=>lang,bindLanguage,stop(){
     clearArt();

@@ -7,7 +7,10 @@ const own=p=>fs.readFileSync(path.join(__dirname,p),'utf8');
 const localized=file=>own(file).replace('__CLIENT_LANGUAGE__',()=>'('+require('./locale.cjs').toString()+')');
 const src=()=>localized('layer.js').replace('__CSS__',()=>JSON.stringify(own('panel.css'))).replace('__MARKUP__',()=>JSON.stringify(own('panel.html')));
 const meter=()=>localized('meter.js').replace('__METER_CSS__',()=>JSON.stringify(own('meter.css')));
-const glass=()=>own('glass.js').replace('__INK_FRAME_FACTORY__',()=>'('+require('./frames.cjs').toString()+')').replace('__GLASS_CSS__',()=>JSON.stringify(own('glass.css')));
+const glass=()=>own('glass.js')
+  .replace('__INK_FRAME_FACTORY__',()=>'('+require('./frames.cjs').toString()+')')
+  .replace('__INK_CONTRAST__',()=>'('+require('./contrast.cjs').toString()+')')
+  .replace('__GLASS_CSS__',()=>JSON.stringify(own('glass.css')));
 const themeModes=['wallcheck','glass','glasscheck','glassoff','cleanup'];
 async function mount(mode,version,layer,meter,glass){
   if(window!==window.top||location.protocol!=='app:'||location.host!=='-'||location.pathname!=='/index.html')return 'wrong-page';
@@ -48,9 +51,9 @@ async function mount(mode,version,layer,meter,glass){
     }
     // A second startup pass repairs a replaced document without restarting
     // working components, dismissing settings or resetting the meter.
-    if(mode==='auto'&&window[Symbol.for('inkmeter.layer.v2')]?.backgroundReady===2&&
+    if(mode==='auto'&&window[Symbol.for('inkmeter.layer.v2')]?.backgroundReady===3&&
       doc.getElementById('inkmeter-wallpaper-v2')&&window[Symbol.for('inkmeter.compact.v1')]&&
-      window[Symbol.for('inkmeter.glass.v1')])return 'ready';
+      window[Symbol.for('inkmeter.glass.v1')]?.adaptive===1)return 'ready';
     const state=await layer(mode==='settings');
     if(state==='waiting')return state;
     if(state!=='ready'||meter('auto')!=='ready'||glass('auto')!=='ready')throw Error();

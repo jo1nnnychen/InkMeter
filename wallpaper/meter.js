@@ -303,6 +303,7 @@
     if(at.left<row.left+3||at.right>row.left+row.gap-3||Math.abs(at.top+13-row.y)>3||
        at.left<0||at.right>innerWidth||at.top<0||at.bottom>innerHeight)return reset('narrow');
 
+    window[Symbol.for('inkmeter.glass.v1')]?.checkInk?.();
     if(tip.matches(':popover-open'))showTip();
   }
   // The plugin is global. For project chats with no visible Stop event,
@@ -419,6 +420,7 @@
     }
   }
   const api={
+    readout:()=>btn,
     stop(){
       stopped=true;for(const t of retries)clearTimeout(t);controller.abort();changes.disconnect();theme.disconnect();cancelAnimationFrame(frame);
       reset('original');document.adoptedStyleSheets=document.adoptedStyleSheets.filter(s=>s!==sheet);

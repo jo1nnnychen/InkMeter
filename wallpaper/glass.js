@@ -18,6 +18,7 @@
   const reduce=matchMedia('(prefers-reduced-motion: reduce)');
   const opaque=matchMedia('(prefers-reduced-transparency: reduce)');
   const events=new AbortController();
+  let adaptive=null;
   function scheme(){
     const requested=[root,document.body,document.getElementById('root')].filter(Boolean);
     for(const el of requested){
@@ -307,6 +308,7 @@
 
   function clearLens(el){
     const item=optics.get(el);if(!item)return;
+    if(item.pad)adaptive?.register(el,false);
     if(item.pad)lightHost(el,false);
     sizes.unobserve(el);item.filter?.remove();
     el.removeAttribute('data-ink-lens');
@@ -326,7 +328,7 @@
       el.style.setProperty('--im-dock-pad',pad+'px');
       el.setAttribute('data-ink-lens',kind);
       if(!old)sizes.observe(el);
-      if(!old?.pad)lightHost(el,true);
+      if(!old?.pad){lightHost(el,true);adaptive?.register(el,true)}
       optics.set(el,{pad});return;
     }
     const r=radiusFor(w,h),signature=[kind,w,h,r,devicePixelRatio].join('_');
@@ -352,6 +354,7 @@
   const lensHosts="[data-composer-layout][class*=\"ComposerSurface-\"],[class^=\"ComposerSurface-\"],[class*=\" ComposerSurface-\"],:is([data-radix-menu-content],[data-radix-popper-content-wrapper] > [role=\"dialog\"],[data-menu-overlay-surface] [role=\"menu\"],[role=\"dialog\"]:not(:has(.shadow-form-dialog),[aria-hidden=true],[data-fullscreen],[class*=\"inset-0\"]),dialog[open],.shadow-form-dialog,.shadow-popover-overlay,[class*=\"--shadow-dropdown-overlay\"]):not([role=\"alertdialog\"] *,[role=\"alertdialog\"],[class*=\"--shadow-dropdown-overlay\"] *,[data-radix-menu-content] *,[role=\"dialog\"] [role=\"dialog\"]),:is([data-docked-chat-toolbar],[data-app-shell-floating-page-actions],[data-floating-chat-surface],[data-floating-dock],[data-thread-floating-chat-actions] > [role=\"toolbar\"]):not([role=\"alertdialog\"] *)";
   function scan(){
     scanId=0;
+    adaptive?.schedule();
     bindRail();
     const wanted=new Map();
     if(enabled&&!contrast.matches&&!opaque.matches&&root.hasAttribute('data-ink-glass')){
@@ -494,8 +497,9 @@
     }catch{el.style.removeProperty('--lg-overlay-effect');}
   }
 
-  const api={stop,status,localPopover};
+  const api={stop,status,localPopover,get adaptive(){return adaptive?1:0},checkInk:()=>adaptive?.schedule()};
   window[key]?.stop();
+  try{adaptive=__INK_CONTRAST__(events.signal)}catch{}
   try{
     document.adoptedStyleSheets=[...document.adoptedStyleSheets,sheet];
     for(const el of [root,document.body,document.getElementById('root')].filter(Boolean)){

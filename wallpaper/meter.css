@@ -75,3 +75,12 @@ strong,b + b {font-weight:550;text-align:right}
 
 :host([lang=en]) aside {width:min(252px,calc(100vw - 20px))}
 :host([lang=en]) aside :is(b,strong) {font-variant-numeric:tabular-nums}
+@media (forced-colors:none) and (prefers-contrast:no-preference) and (prefers-reduced-transparency:no-preference) {
+  button[data-ink-adaptive]{transition:none}
+  button[data-ink-adaptive="inverse"]{color:var(--im-reverse)}
+  button[data-ink-adaptive="mixed"]{
+    background:var(--im-digits);
+    background-clip:text;
+    color:transparent;
+  }
+}

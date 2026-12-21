@@ -53,7 +53,7 @@ async function mount(mode,version,layer,meter,glass){
     // working components, dismissing settings or resetting the meter.
     if(mode==='auto'&&window[Symbol.for('inkmeter.layer.v2')]?.backgroundReady===3&&
       doc.getElementById('inkmeter-wallpaper-v2')&&window[Symbol.for('inkmeter.compact.v1')]&&
-      window[Symbol.for('inkmeter.glass.v1')]?.adaptive===1)return 'ready';
+      window[Symbol.for('inkmeter.glass.v1')]?.adaptive===2)return 'ready';
     const state=await layer(mode==='settings');
     if(state==='waiting')return state;
     if(state!=='ready'||meter('auto')!=='ready'||glass('auto')!=='ready')throw Error();

@@ -387,11 +387,22 @@
   :root[data-ink-glass] [data-ink-lens="compose"] .ProseMirror[data-ink-adaptive] {
     text-shadow:none!important;
   }
-  :root[data-ink-glass] [data-ink-lens="compose"] [data-ink-adaptive="inverse"] p::before,
-  :root[data-ink-glass] [data-ink-lens="compose"] textarea[data-ink-adaptive="inverse"]::placeholder,
-  :root[data-ink-glass] [data-ink-lens="compose"] textarea[data-ink-adaptive="inverse"] {
+  :root[data-ink-glass] [data-ink-lens="compose"] textarea[data-ink-adaptive="inverse"]:not(:placeholder-shown) {
     color:var(--im-reverse)!important;
     text-shadow:none!important;
+  }
+  @supports (background-clip:text) {
+    :root[data-ink-glass] [data-ink-lens="compose"] [data-ink-hint="before"] :is([data-placeholder],p.placeholder)::before,
+    :root[data-ink-glass] [data-ink-lens="compose"] [data-ink-hint="native"]::placeholder,
+    :root[data-ink-glass] [data-ink-lens="compose"] [data-ink-hint="label"] {
+      background:var(--im-hint)!important;
+      -webkit-background-clip:text!important;
+      background-clip:text!important;
+      color:transparent!important;
+      -webkit-text-fill-color:transparent!important;
+      opacity:.94!important;
+      text-shadow:none!important;
+    }
   }
 }
 

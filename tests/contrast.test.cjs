@@ -91,6 +91,99 @@ test('one glass composer adapts over bright images without altering the draft or
  await page.evaluate(()=>getSelection().removeAllRanges());
  await page.keyboard.press('Control+Alt+g');await settle();assert.equal(await rangeCount(),0);
  await page.keyboard.press('Control+Alt+g');await settle();assert.ok(await rangeCount());
+ // Codex keeps project threads mounted while another conversation is active.
+ // A suggested follow-up is painted by ::before. It has no draft text nodes.
+ await page.addStyleTag({content:`
+   .ProseMirror .placeholder::before {content:attr(data-placeholder);position:absolute;inset:0 0 auto;
+     white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none;user-select:none}
+   [data-composer-input-variant="form"] .ProseMirror .placeholder::before {
+     position:static;float:inline-start;width:100%;margin-inline-end:-100%;white-space:normal;overflow-wrap:anywhere}
+   .before\\:composer-placeholder::before,.composer-placeholder {
+     color:rgba(255,255,255,.5)!important;opacity:var(--composer-editor-placeholder-opacity,.68);-webkit-text-fill-color:currentColor}
+   .ProseMirror .placeholder {min-height:25px}
+   .ProseMirror[data-placeholder-is-label] .placeholder::before{max-width:100%}
+ `});
+ const hint='沿着湖边的小路走到灯塔，经过木桥后再往前走五分钟。请帮我标出沿途能休息的地方和附近的观景台。';
+ await setImage('#f4f0e7');
+ await page.evaluate(async hint=>{
+   const main=document.querySelector('main');
+   const cached=main.cloneNode(false);cached.id='project';cached.style.display='none';
+   const image=main.querySelector(':scope > img').cloneNode();
+   const f=document.createElement('form');
+   f.setAttribute('data-composer-layout','multiline');f.className='ComposerSurface-project';
+   f.innerHTML='<div data-composer-body><div data-composer-footer-responsive><div data-composer-input-layout="multiline" data-composer-input-variant="form"><div class="ProseMirror" data-codex-composer contenteditable="true"><p class="placeholder before:composer-placeholder" data-empty-paragraph="true"><br></p></div></div><div class="row"><button type="button">+</button><button type="button">↑</button></div></div></div>';
+   f.querySelector('p').setAttribute('data-placeholder',hint);
+   cached.append(image,f);main.after(cached);await image.decode();
+ },hint);
+ await settle();
+ const show=async project=>{
+   await page.evaluate(project=>{
+     document.querySelector('main:not(#project)').style.display=project?'none':'';
+     document.getElementById('project').style.display=project?'':'none';
+   },project);await settle();await settle();
+ };
+ await show(true);
+ const hintField=page.locator('#project .ProseMirror'),box=await hintField.boundingBox();
+ const rect={...box,height:24};
+ const project=await snap('project-hint');
+ assert.ok(ink(project,rect,box.x+3,287,true)>90,'pale picture behind project suggestion');
+ assert.ok(ink(project,rect,422,655,false)>90,'same line over dark glass');
+ assert.ok(ink(project,{...rect,y:rect.y+25},box.x+3,167,true)>35,'wrapped suggestion on the left');
+ assert.equal(await hintField.textContent(),'');
+ assert.equal(await hintField.locator('p').getAttribute('data-placeholder'),hint);
+ await show(false);
+ assert.equal(await page.locator('main:not(#project) .ProseMirror').innerHTML(),initial);
+ await show(true);
+ const back=await snap('project-return');
+ assert.ok(ink(back,rect,box.x+3,287,true)>90,'contrast after returning to cached project');
+ await page.evaluate(()=>{
+   const pic=document.querySelector('#project > img');
+   pic.style.height='82px';window.dispatchEvent(new Event('scroll'));
+ });
+ const partial=await snap('project-partial');
+ assert.ok(ink(partial,rect,box.x+3,287,true)>90,'upper line over paper');
+ assert.ok(ink(partial,{...rect,y:rect.y+25},box.x+3,167,false)>35,'lower line over dark glass');
+ await page.evaluate(()=>{
+   const p=document.querySelector('#project .placeholder');
+   p.parentElement.setAttribute('data-placeholder-is-label','true');
+   p.closest('[data-composer-input-layout]').setAttribute('data-composer-input-variant','standard');
+   p.setAttribute('data-placeholder','Start a new plan');
+ });
+ assert.ok(ink(await snap('project-label'),rect,box.x+3,179,true)>45,'single line label');
+ await page.evaluate(()=>{
+   const p=document.querySelector('#project .placeholder');
+   p.removeAttribute('data-placeholder');p.className='';p.textContent='输入一段新文字';
+ });
+ await settle();
+ assert.ok(await rangeCount(),'normal draft after the suggestion');
+ assert.equal(await hintField.getAttribute('data-ink-hint'),null);
+ await page.evaluate(()=>{
+   const editor=document.querySelector('#project .ProseMirror');
+   const label=document.createElement('div');
+   label.className='composer-placeholder';label.setAttribute('aria-hidden','true');
+   label.textContent='Show the best spots to stop along the lake and include a view of the lighthouse.';
+   editor.after(label);editor.style.display='none';
+ });
+ const labelFrame=await snap('project-overlay');
+ assert.ok(ink(labelFrame,rect,box.x+3,287,true)>50);
+ assert.ok(ink(labelFrame,rect,422,596,false)>40);
+ await page.evaluate(()=>{
+   const area=document.createElement('textarea');
+   area.style.cssText='border:0;padding:0;width:100%;background:transparent;font:inherit';
+   area.placeholder='Add another stop to the route, then estimate the complete walking time.';
+   document.querySelector('#project .composer-placeholder').replaceWith(area);
+ });
+ const nativeFrame=await snap('project-native');
+ assert.ok(ink(nativeFrame,rect,box.x+3,287,true)>50);
+ assert.ok(ink(nativeFrame,rect,422,560,false)>35);
+ await page.evaluate(()=>{
+   const img=document.querySelector('#project > img');
+   img.style.display='none';
+ });
+ await settle();await settle();
+ assert.equal(await page.locator('#project [data-ink-hint]').count(),0);
+ await show(false);
+ await page.locator('#project').evaluate(e=>e.remove());await settle();
  await page.evaluate(()=>document.documentElement.dataset.theme='light');
  await setImage('#111111');
  assert.ok(await rangeCount(),'white text over a dark photo in light theme');

@@ -1,8 +1,8 @@
 **English** | [简体中文](使用说明.md)
 
-# InkMeter 2.4.0
+# InkMeter 2.4.1
 
-[Download InkMeter v2.4.0 for Windows](https://github.com/jo1nnnychen/InkMeter/releases/tag/v2.4.0)
+[Download InkMeter v2.4.1 for Windows](https://github.com/jo1nnnychen/InkMeter/releases/tag/v2.4.1)
 
 Local token totals and an optional Liquid Glass interface for the Microsoft Store edition of Codex on Windows. InkMeter is an independent project. Its footer, usage details and wallpaper panel follow the Codex display language. Chinese interfaces use Simplified Chinese. Other languages use English.
 
@@ -15,7 +15,9 @@ The examples use synthetic data and blurred placeholders for project and chat na
   <img width="100%" src="docs/media/preview-light-en.png" alt="InkMeter shows 614K for this turn, 3.2M for the session and 18.5M today. The sidebar uses blurred placeholders.">
 </picture>
 
-## New in 2.4.0 · Adaptive text contrast
+## New in 2.4.1 · Adaptive text contrast
+
+**Project chats.** Suggested follow-ups and empty-field hints now adjust line by line, including when you return to a project. The suggestion stays separate from your draft.
 
 Scroll a pale image behind the glass composer. Text over the image turns black while the rest of the same line stays white against the dark background. The token totals adjust too. This works automatically when glass is on.
 
@@ -38,7 +40,7 @@ InkMeter estimates brightness locally from loaded images, wallpaper and supporte
 ## Installation
 
 1. **Read this before enabling the optional interface.** The statistics plugin alone opens no port. After you consent, the wallpaper launcher starts Codex with a random debug port on `127.0.0.1`. Other local programs with access to the port could read or control the window. InkMeter disconnects after loading. **The port may remain open until you fully quit Codex.** Only enable it on a trusted device. The regular Codex shortcut remains available.
-2. Extract the complete `InkMeter-v2.4.0.zip` to a local folder you can keep. Double-click **Install.cmd**. Keep the hidden `.agents` folder. No npm install is required.
+2. Extract the complete `InkMeter-v2.4.1.zip` to a local folder you can keep. Double-click **Install.cmd**. Keep the hidden `.agents` folder. No npm install is required.
 3. In Codex, review the InkMeter Stop hook under Settings → Hooks. The Windows command runs `scripts/stop.ps1` and then `scripts/report.cjs` inside the plugin. Approve it only after review. Start a new local chat. If the hook is missing, save work, fully exit Codex from the tray and reopen it.
 4. To use the optional interface, double-click **Create shortcuts.cmd** and open **Codex InkMeter** from the desktop or Start menu. You can also run **Launch.cmd** directly. Review the local debugging prompt each time you start a new InkMeter session.
 

@@ -497,7 +497,7 @@
     }catch{el.style.removeProperty('--lg-overlay-effect');}
   }
 
-  const api={stop,status,localPopover,get adaptive(){return adaptive?1:0},checkInk:()=>adaptive?.schedule()};
+  const api={stop,status,localPopover,get adaptive(){return adaptive?2:0},checkInk:()=>adaptive?.schedule()};
   window[key]?.stop();
   try{adaptive=__INK_CONTRAST__(events.signal)}catch{}
   try{

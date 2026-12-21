@@ -83,6 +83,21 @@ test('question layout and local wallpaper controls', {skip:!chromium||!PNG||!fs.
  await settle();
  assert.equal(await badge.count(),1);
  await page.locator('[data-composer-attachments-row]').evaluate(el=>el.remove());
+ // Mirror the opposite inherited Electron drag regions of the two native bars.
+ await page.evaluate(()=>{
+   document.querySelector('.h-toolbar-sm').style.setProperty('-webkit-app-region','drag');
+   document.querySelector('header').style.setProperty('-webkit-app-region','no-drag');
+ });
+ const assertNativeRegions=async()=>{
+   const regions=await page.evaluate(()=>{
+     const state=e=>getComputedStyle(e).getPropertyValue('-webkit-app-region');
+     return ['.h-toolbar-sm','header'].map(s=>{
+       const root=document.querySelector(s);
+       return [state(root),...Array.from(root.querySelectorAll('[data-ink-tile],[data-ink-tile]>div'),state)];
+     });
+   });
+   assert.deepEqual(regions,[['drag','none','none'],['no-drag','none','none']]);
+ };
  const initial=await snap('before');
  const panel=page.locator('#inkmeter-wallpaper-v2');
  const control=sel=>panel.locator(sel);
@@ -106,6 +121,7 @@ test('question layout and local wallpaper controls', {skip:!chromium||!PNG||!fs.
  await control('#gradient').uncheck();
  await done();
  const upper=await snap('top');
+ await assertNativeRegions();
  const status=await check();assert.match(status,/top=1;gradient=0/);assert.match(status,/shown=1;opacity=75/);
  for(const [x,y] of [[700,15],[130,61],[700,61]])assert.notEqual(pixel(initial,x,y),pixel(upper,x,y),'missing upper image '+x+','+y);
  // Composited gradients can vary by one 8-bit dither level.
@@ -117,6 +133,7 @@ test('question layout and local wallpaper controls', {skip:!chromium||!PNG||!fs.
  assert(diff(800,80)<diff(800,40));
  await open();await control('[value=window]').check();await change(0);await control('#gradient').uncheck();await done();
  const whole=await snap('whole');
+ await assertNativeRegions();
  for(const [x,y] of [[700,15],[130,401],[700,401]])assert.notEqual(pixel(initial,x,y),pixel(whole,x,y));
  await open();await control('[value=chat]').check();await change(56);await choose(45);await done();
  const chat=await snap('chat');
@@ -141,6 +158,26 @@ test('question layout and local wallpaper controls', {skip:!chromium||!PNG||!fs.
  assert(await control('dialog').evaluate(el=>el.scrollWidth<=el.clientWidth));
  await control('#remove').click();await done();assert.match(await check(),/saved=0/);
  assert.equal(await page.locator('[data-ink-tile],[data-ink-ground]').count(),0);
+ // A broken IndexedDB must not lose the choice after a reload.
+ await page.addInitScript(()=>Object.defineProperty(window,'indexedDB',{value:{open(){throw Error('offline store')},deleteDatabase:window.indexedDB.deleteDatabase.bind(window.indexedDB)}}));
+ await page.reload();assert.equal(await run(),'ready');
+ await open();await choose(90);await change(47);await control('[value=top]').check();await done();
+ await page.reload();
+ await page.evaluate(()=>{
+   Object.defineProperty(document,'visibilityState',{value:'hidden',configurable:true});
+   const menu=document.querySelector('.h-toolbar-sm');menu.style.height='36px';
+   menu.className='app-region-drag bg-header-tint';
+ });
+ assert.equal(await run('settings'),'waiting');
+ assert.equal(await run(),'ready');
+ await page.evaluate(()=>{window.oldMeter=window[Symbol.for('inkmeter.compact.v1')]});
+ assert.equal(await run(),'ready');
+ assert(await page.evaluate(()=>window.oldMeter===window[Symbol.for('inkmeter.compact.v1')]));
+ assert.match(await check(),/menu=1;.*shown=1/);
+ await page.evaluate(()=>{delete document.visibilityState;document.dispatchEvent(new Event('visibilitychange'))});
+ assert.match(await check(),/top=1;gradient=1.*shown=1;opacity=53.*database=3;saved=1;fade=47/);
+ await open();await control('#remove').click();await done();
+ await page.reload();assert.equal(await run(),'ready');assert.match(await check(),/shown=0;.*saved=0/);
  await page.evaluate(()=>document.documentElement.dataset.theme='dark');
  await page.setViewportSize({width:1120,height:740});
  await page.evaluate(()=>{window[Symbol.for('inkmeter.layer.v2')].stop();const el=document.createElement('div');el.id='inkmeter-wallpaper-v2';document.body.append(el)});
@@ -148,5 +185,6 @@ test('question layout and local wallpaper controls', {skip:!chromium||!PNG||!fs.
  await page.keyboard.press('Control+Alt+Shift+b');assert(await control('dialog').isVisible());
  await page.keyboard.press('Escape');
  assert.equal(await run('cleanup'),'ready:clean');
+ assert.equal(await page.evaluate(()=>localStorage.getItem('inkmeter.wallpaper.backup.v1')),null);
  assert.deepEqual(errors,[]);assert.deepEqual(outbound,[]);
 });

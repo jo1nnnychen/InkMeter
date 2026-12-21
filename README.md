@@ -1,8 +1,8 @@
 **English** | [简体中文](使用说明.md)
 
-# InkMeter 2.2.0
+# InkMeter 2.3.0
 
-[Download for Windows (ZIP)](https://github.com/jo1nnnychen/InkMeter/archive/refs/heads/main.zip)
+[Download InkMeter v2.3.0 for Windows](https://github.com/jo1nnnychen/InkMeter/releases/tag/v2.3.0)
 
 Local token totals and an optional Liquid Glass interface for the Microsoft Store edition of Codex on Windows. InkMeter is an independent project. Its footer, usage details and wallpaper panel follow the Codex display language. Chinese interfaces use Simplified Chinese. Other languages use English.
 
@@ -15,19 +15,26 @@ The examples use synthetic data and blurred placeholders for project and chat na
   <img width="100%" src="docs/media/preview-light-en.png" alt="InkMeter shows 614K for this turn, 3.2M for the session and 18.5M today. The sidebar uses blurred placeholders.">
 </picture>
 
-## What’s new in 2.2.0
+## What’s new in 2.3.0
 
-- **Background controls.** Right-click the token readout or press **Ctrl + Alt + B**. Pick **Top only**, **Chat** or **Window**. Adjust transparency from 0% to 100% and turn the bottom fade on or off. [See the controls](#background-settings).
-- **More room for answers.** The readout hides while a question leaves only one line for typing. It returns when the toolbar expands. Counting continues in the background.
-- **Local recovery.** When you start Codex with **Launch.cmd**, InkMeter can recover completed turns missed by the Stop hook. The hook and recovery process use the same identifiers to prevent double counting. Aborted turns are skipped.
-- **Glass refinements.** The title bar and sidebar meet more smoothly. The settings search field has a single outline.
+- **Desktop and Start menu shortcuts.** Double-click **Create shortcuts.cmd** once, then open **Codex InkMeter**. No sign-in task or startup service is installed.
+- **Launch after a Store update.** InkMeter finds the installed version at launch and checks the interface again after loading. If the regular app is already open, you can let InkMeter wait for you to quit it from the tray.
+- **More reliable loading.** A minimized main window can load the theme, wallpaper and footer. If the image database is unavailable, InkMeter tries a size-limited local backup for the selected image and settings.
+- **Window dragging.** Wallpaper layers now leave the native drag area clear. Drag the blank space between the top menu and the window controls.
 
 ## Installation
 
 1. **Read this before enabling the optional interface.** The statistics plugin alone opens no port. After you consent, the wallpaper launcher starts Codex with a random debug port on `127.0.0.1`. Other local programs with access to the port could read or control the window. InkMeter disconnects after loading. **The port may remain open until you fully quit Codex.** Only enable it on a trusted device. The regular Codex shortcut remains available.
-2. Extract the complete `InkMeter-main.zip` to a local folder you can keep. Double-click **Install.cmd**. Keep the hidden `.agents` folder. No npm install is required.
+2. Extract the complete `InkMeter-v2.3.0.zip` to a local folder you can keep. Double-click **Install.cmd**. Keep the hidden `.agents` folder. No npm install is required.
 3. In Codex, review the InkMeter Stop hook under Settings → Hooks. The Windows command runs `scripts/stop.ps1` and then `scripts/report.cjs` inside the plugin. Approve it only after review. Start a new local chat. If the hook is missing, save work, fully exit Codex from the tray and reopen it.
-4. For the optional compact footer and glass, save your work, fully quit ChatGPT / Codex and double-click **Launch.cmd**. Read the consent dialog. A wallpaper image is optional. With the regular shortcut you still get the original hook notification.
+4. To use the optional interface, double-click **Create shortcuts.cmd** and open **Codex InkMeter** from the desktop or Start menu. You can also run **Launch.cmd** directly. Review the local debugging prompt each time you start a new InkMeter session.
+
+### After a Codex update
+
+If the update opens the regular app, open **Codex InkMeter** and choose **OK** to wait. Save your work and fully quit Codex from the tray. The launcher finds the new installation and asks for confirmation before reopening Codex. Choose **Cancel** to stay in the current session.
+
+If InkMeter is already running, opening the shortcut again checks for missing components. A major change to the Codex interface may still require an InkMeter update. The original shortcut remains available.
+
 
 Setup, the hook and the launcher look for Node.js 22+ in PATH, then Program Files, then the client's bundled cua_node. Older candidates are skipped. If none qualify, install Node.js 22+ or update the client. If Windows blocks a script, verify the download and follow local policy.
 
@@ -92,7 +99,7 @@ Automatic mode samples foreground frames after a 1.5 second warm-up for up to 15
 
 ## Update or uninstall
 
-Run the installer from a complete new copy to update while keeping totals. Keep the previous directory until the update succeeds. Review the hook again if prompted.
+Run the installer from a complete new copy to update while keeping totals. Keep the previous directory until the update succeeds. Review the hook again if prompted. If you change folders, remove the old InkMeter shortcuts from the desktop and Start menu and run **Create shortcuts.cmd** in the new folder.
 
 **Uninstall removes InkMeter usage data, preferences and its stored copy of the wallpaper.** If you used the optional interface, keep a window open through this version's wallpaper launcher for cleanup. Once tasks finish, run **Uninstall.cmd** from the registered folder. Fully exit Codex to close the port. You can then delete the extracted folder and ZIP yourself. The original image and conversations stay in place.
 

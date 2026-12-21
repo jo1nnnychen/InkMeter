@@ -66,6 +66,8 @@ try {
             }
         }
         Clear-InkData
+        $links=Join-Path $PSScriptRoot 'wallpaper\shortcuts.ps1'
+        if(Test-Path -LiteralPath $links){try{& $links -Remove}catch{Write-Warning $_.Exception.Message}}
         Write-Host (Get-InkText 'InkMeter was uninstalled. The plugin, local marketplace and usage data were removed. The extracted folder was kept.' '已卸载墨尺，清理了插件注册、本地市场和累计数据。解压的源文件由你保留。')
         exit 0
     }
@@ -81,7 +83,7 @@ try {
     }catch{throw (Get-InkText 'Invalid InkMeter marketplace, plugin or hook configuration.' '墨尺市场、插件或钩子配置缺失或损坏。')}
     $next=(Get-InkText 'Install Node.js 22+ or update Codex in the Microsoft Store.' '请安装 Node.js 22+ 或更新 Microsoft Store 版 Codex 后重试。')
     $node=Find-InkNode
-    Write-Host (Get-InkText "InkMeter 2.2.0  |  Node $(& $node --version)" "墨尺 InkMeter 2.2.0  |  Node $(& $node --version)")
+    Write-Host (Get-InkText "InkMeter 2.3.0  |  Node $(& $node --version)" "墨尺 InkMeter 2.3.0  |  Node $(& $node --version)")
     Write-Host (Get-InkText "Install folder  $PSScriptRoot" "安装目录  $PSScriptRoot")
     $next=(Get-InkText 'Check that the earlier installation folder is intact and review local marketplaces in Settings.' '请检查原安装文件夹是否完整，并在设置中核对本地插件市场。')
     $hadPlugin=$false

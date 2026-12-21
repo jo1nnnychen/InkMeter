@@ -21,6 +21,7 @@ async function mount(mode,version,layer,meter,glass){
     if(document.querySelector('#inkmeter-wallpaper-v2,#inkmeter-compact-v1,[data-ink-glass],[data-ink-solid]'))return 'unsupported';
     try{
       localStorage.removeItem('inkmeter.glass.enabled.v1');
+      localStorage.removeItem('inkmeter.wallpaper.backup.v1');
       await new Promise((ok,no)=>{
         const req=indexedDB.deleteDatabase('inkmeter-local-wallpaper-v1');
         const timer=setTimeout(no,3200);
@@ -31,16 +32,29 @@ async function mount(mode,version,layer,meter,glass){
     }catch{return 'unsupported'}
   }
   const doc=document;
-  if(!doc.body||doc.visibilityState!=='visible'||doc.readyState==='loading'||innerWidth<350||innerHeight<325)return 'waiting';
+  if(!doc.body||doc.readyState==='loading')return 'waiting';
+  // A minimized main window can remain hidden throughout startup. Install only
+  // on a recognizable desktop workspace and defer geometry until it is shown.
+  const background=doc.visibilityState!=='visible' || innerWidth<350 || innerHeight<325;
+  if(background&&(mode!=='auto'||!doc.querySelector('[data-app-shell-frame] [data-app-shell-main-surface]')))return 'waiting';
   const compatible=()=>doc.querySelector('#root,#app,main,[data-codex-window-type]')&&
     doc.querySelector('[data-composer-layout],[data-sidebar-navigation-root],[data-app-shell-main-surface],[data-app-shell-frame]');
   try{
     if(!/^\d+\.\d+\.\d+(?:\.\d+)?$/.test(version)||Number(version.split('.')[0])<26)throw Error();
     for(let n=0;n<20&&!compatible();n++)await new Promise(ok=>setTimeout(ok,200));
-    if(!compatible())throw Error();
+    if(!compatible()){
+      if(mode==='auto')return 'waiting';
+      throw Error();
+    }
+    // A second startup pass repairs a replaced document without restarting
+    // working components, dismissing settings or resetting the meter.
+    if(mode==='auto'&&window[Symbol.for('inkmeter.layer.v2')]?.backgroundReady===2&&
+      doc.getElementById('inkmeter-wallpaper-v2')&&window[Symbol.for('inkmeter.compact.v1')]&&
+      window[Symbol.for('inkmeter.glass.v1')])return 'ready';
     const state=await layer(mode==='settings');
     if(state==='waiting')return state;
     if(state!=='ready'||meter('auto')!=='ready'||glass('auto')!=='ready')throw Error();
+    if(!doc.getElementById('inkmeter-wallpaper-v2')||!window[Symbol.for('inkmeter.compact.v1')]||!window[Symbol.for('inkmeter.glass.v1')])throw Error();
     return 'ready';
   }catch{
     stop();
@@ -86,7 +100,7 @@ function check(port,pid){
   const ps="$ErrorActionPreference='Stop'; $app=Get-AppxPackage -Name OpenAI.Codex | Where-Object PublisherId -eq '2p2nqsd0c76g0' | Select-Object -First 1; "+
     "$main=Get-CimInstance Win32_Process -Filter 'ProcessId="+pid+"'; "+
     "$listen=@(Get-NetTCPConnection -State Listen -LocalPort "+port+"); "+
-    "if(!$app -or $main.ExecutablePath -ne (Join-Path $app.InstallLocation 'app\\ChatGPT.exe') -or $main.CommandLine -match '--type=' -or $main.CommandLine -notmatch '(?:^|\\s)--remote-debugging-port="+port+"(?:\\s|$)' -or $listen.Count -ne 1 -or $listen[0].OwningProcess -ne "+pid+" -or $listen[0].LocalAddress -ne '127.0.0.1'){exit 2}; 'ok'";
+    "if(!$app -or $main.ExecutablePath -ne (Join-Path $app.InstallLocation 'app\\ChatGPT.exe') -or $main.CommandLine -match '--type=' -or $main.CommandLine -notmatch '(?:^|\\s)--inkmeter-local-wallpaper(?:\\s|$)' -or $main.CommandLine -notmatch '(?:^|\\s)--remote-debugging-address=127[.]0[.]0[.]1(?:\\s|$)' -or $main.CommandLine -notmatch '(?:^|\\s)--remote-debugging-port="+port+"(?:\\s|$)' -or $listen.Count -ne 1 -or $listen[0].OwningProcess -ne "+pid+" -or $listen[0].LocalAddress -ne '127.0.0.1'){exit 2}; 'ok'";
   return execFileSync(exe,['-NoLogo','-NoProfile','-NonInteractive','-Command',ps],{timeout:12000,encoding:'utf8',windowsHide:true,stdio:['ignore','pipe','ignore']}).trim()==='ok';
 }
 function completeSocket(ws,waitMs=900){
@@ -131,7 +145,9 @@ async function main(){
   const mode=process.argv[4]||'auto';
   if(!['auto','settings','compact','status','off',...themeModes].includes(mode))return 2;
   const simple=['compact','status','off',...themeModes].includes(mode);
-  const end=Date.now()+(simple?8000:32000);
+  // Store updates sometimes leave only a splash screen for more than 32s.
+  // Retry on a fresh verified connection, never keep a socket between probes.
+  const end=Date.now()+(simple?8000:mode==='auto'?120000:32000);
   while(Date.now()<end){
     const views=await pages(port).catch(()=>[]);
     if(views.length){
@@ -145,7 +161,7 @@ async function main(){
       if(results.includes('ready'))return 0;
       if(results.includes('notified'))return 7;
       if(results.includes('unverified'))return 3;
-      if(results.includes('unsupported'))return 4;
+      if(results.includes('unsupported')&&mode!=='auto')return 4;
     }
     await delay(650);
   }

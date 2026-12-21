@@ -1,10 +1,10 @@
 (async function inkLayer(openSettings) {
   'use strict';
   if (window!==window.top || location.protocol!=='app:' || location.host!=='-' || location.pathname!=='/index.html') return 'wrong-page';
-  if(!document.body || document.visibilityState!=='visible' || innerWidth<350 || innerHeight<325 || !document.querySelector('#root, #app, [data-codex-window-type], main')) return 'waiting';
+  if(!document.body || (openSettings&&(document.visibilityState!=='visible'||innerWidth<350||innerHeight<325)) || !document.querySelector('#root, #app, [data-codex-window-type], main')) return 'waiting';
   const tag='inkmeter-wallpaper-v2',key=Symbol.for('inkmeter.layer.v2');
   const old=document.getElementById(tag);
-  if(old && (window[key]?.regions || old===document.activeElement)){
+  if(old && (window[key]?.backgroundReady===2 || old===document.activeElement)){
     if(openSettings)old.dispatchEvent(new Event('ink-open'));
     return 'ready';
   }
@@ -97,7 +97,7 @@
 
   // Each native surface clips its own non-interactive slice of the same image.
   // Never apply opacity, masks or a filter to an ancestor of actual controls.
-  const menu='[data-app-shell-frame][data-app-shell-application-menu-bar="true"] > .h-toolbar-sm';
+  const menu='[data-app-shell-frame][data-app-shell-application-menu-bar="true"] > :is(.h-toolbar-sm,[class*="header-tint"][class*="app-region"])';
   const title='[data-app-shell-titlebar],[data-window-titlebar]';
   const rail='.app-shell-left-panel:not([data-app-shell-floating-left-panel],[data-app-shell-floating-left-panel] *)';
   const main='[data-app-shell-main-surface="default"]';
@@ -177,13 +177,19 @@
     if(source!==backdrop.src){
       source=backdrop.src;
       paper.replaceSync(
+        // Electron uses unclipped drag rectangles even for pointer-transparent
+        // children. Reset both drag and no-drag on the viewport-sized artwork.
+        '[data-ink-tile],[data-ink-tile]>div{-webkit-app-region:initial!important;app-region:initial!important}'+
         '[data-ink-ground]{isolation:isolate!important}'+
         '[data-ink-ground="relative"]{position:relative!important}'+
         '[data-ink-tile]{position:absolute!important;inset:0!important;z-index:-1!important;overflow:clip!important;contain:strict!important;pointer-events:none!important}'+
         '[data-ink-tile]>div{position:absolute!important;width:100vw!important;pointer-events:none!important;'+
         'background:center center / cover no-repeat url('+JSON.stringify(source)+')!important}');
     }
-    queueArt();
+    // Chromium suspends animation frames for a minimized desktop window.
+    if(document.visibilityState!=='visible'){
+      cancelAnimationFrame(frame);layoutArt();
+    }else queueArt();
   }
 
 
@@ -254,6 +260,59 @@
       };
     });
   }
+  // If the client's IndexedDB cannot open, keep only the explicitly chosen
+  // wallpaper in a separate, origin-local slot. Never touch another database.
+  const alternate='inkmeter.wallpaper.backup.v1';
+  let usingAlternate=false;
+  function fromLocal(value){
+    if(!value)return;
+    const row=JSON.parse(value);
+    if(row?.removed===true)return {...defaults};
+    if(typeof row?.data!=='string'||row.data.length>5242880)return;
+    const comma=row.data.indexOf(','),header=row.data.slice(0,comma);
+    const match=/^data:(image\/(?:png|webp|jpeg));base64$/.exec(header);
+    if(!match)return;
+    const binary=atob(row.data.slice(comma+1));
+    const bytes=new Uint8Array(binary.length);
+    for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);
+    const blob=new Blob([bytes],{type:match[1]});
+    return {blob,fade:row.fade,region:row.region,gradient:row.gradient,mono:row.mono,recovered:row.recovered===true};
+  }
+  async function persist(value){
+    if(!usingAlternate){
+      try{
+        await storage(value);
+        try{localStorage.removeItem(alternate)}catch{}
+        return;
+      }catch{usingAlternate=true;}
+    }
+    if(!value.blob){
+      localStorage.setItem(alternate,JSON.stringify({removed:true}));
+      return;
+    }
+    const {blob,fade,region,gradient,mono}=value;
+    const data=await new Promise((ok,no)=>{
+      const reader=new FileReader();
+      reader.onload=()=>ok(reader.result);reader.onerror=()=>no(reader.error);
+      reader.readAsDataURL(blob);
+    });
+    localStorage.setItem(alternate,JSON.stringify({data,fade,region,gradient,mono}));
+  }
+  async function readSettings(){
+    let backup;
+    try{backup=fromLocal(localStorage.getItem(alternate))}catch{}
+    let timer;
+    try{
+      const primary=await Promise.race([storage(),new Promise((_,fail)=>{timer=setTimeout(()=>fail(Error('timeout')),3000)})]);
+      // An explicitly saved fallback wins over an older copy. A recovered
+      // picture is only a suggestion if the original settings become available.
+      return backup&&!backup.recovered?backup:primary||backup;
+    }catch{
+      usingAlternate=true;
+      try{localStorage.getItem(alternate)}catch{volatile=true}
+      return backup;
+    }finally{clearTimeout(timer)}
+  }
   function show(){
     if(panel.open)return;
     bindLanguage();
@@ -309,7 +368,7 @@
     const controls=[save,choose,remove,fade,gradient,...regions];
     controls.forEach(el=>el.disabled=true);
     try{
-      if(!volatile)await storage(draft);
+      if(!volatile)await persist(draft);
       saved={...draft};panel.close();
     }catch{message('未能保存图片。请释放本地空间，或按 Esc 撤销更改。');}
     finally{waiting=false;controls.forEach(el=>el.disabled=false);paint();}
@@ -321,11 +380,14 @@
     }
   },{capture:true,signal:events.signal});
   window.addEventListener('resize',queueArt,{signal:events.signal});
+  document.addEventListener('visibilitychange',queueArt,{signal:events.signal});
   host.addEventListener('ink-open',show);
   dark.addEventListener('change',theme);
   restricted.addEventListener('change',theme);
   const watch=new MutationObserver(theme);
-  window[key]={regions:true,legacy,coverage,language:()=>lang,bindLanguage,stop(){
+  window[key]={regions:true,hasFallback:true,backgroundReady:2,legacy,coverage,
+    stored:()=>({alternate:usingAlternate,saved:!!saved.blob,fade:saved.fade,region:saved.region,gradient:saved.gradient}),
+    language:()=>lang,bindLanguage,stop(){
     clearArt();
     languageWatch.disconnect();navWatch.disconnect();
     ++seq;events.abort();watch.disconnect();dark.removeEventListener('change',theme);
@@ -340,7 +402,7 @@
   document.adoptedStyleSheets=[...document.adoptedStyleSheets,paper];
   watch.observe(document.documentElement,{attributes:true,attributeFilter:['class','data-theme','data-color-scheme','style','data-ink-glass']});
   try{
-    const config=await Promise.race([storage(),new Promise((_,fail)=>setTimeout(()=>fail(Error('timeout')),3000))]);
+    const config=await readSettings();
     if(config?.blob instanceof Blob && /^image\/(png|jpeg|webp)$/.test(config.blob.type) &&
        config.blob.size<36*1024*1024 && Number.isInteger(config.fade) && config.fade>=0 && config.fade<=100)
       saved={blob:config.blob,fade:config.fade,mono:config.mono===true,
